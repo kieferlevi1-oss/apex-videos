@@ -86,8 +86,12 @@ function FishModel.Build(fishId: string, mutation: string, scale: number): Model
 	fin.Parent = model
 	weld(body, fin)
 
-	-- Augen auf beiden Seiten
+	-- Augen und Brustflossen auf beiden Seiten
 	for _, side in { -1, 1 } do
+		local sideFin = newPart("SideFin", Vector3.new(0.7 * s, 0.12 * s, 0.5 * s), accentColor, material)
+		sideFin.CFrame = cf * CFrame.new(0.3 * s, -0.15 * s, side * 0.65 * s) * CFrame.Angles(math.rad(side * 25), math.rad(side * 30), 0)
+		sideFin.Parent = model
+		weld(body, sideFin)
 		local eye = newPart("Eye", Vector3.new(0.35 * s, 0.35 * s, 0.35 * s), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
 		sphereMesh(eye)
 		eye.CFrame = cf * CFrame.new(0.95 * s, 0.2 * s, side * 0.45 * s)

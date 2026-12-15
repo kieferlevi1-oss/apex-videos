@@ -37,7 +37,7 @@ function ShopService.GiveRodTool(player: Player)
 	tool.RequiresHandle = true
 	tool:SetAttribute("RodId", rod.Id)
 	-- Hand hält das hintere Ende, die Rute zeigt nach vorn und leicht nach oben
-	tool.Grip = CFrame.new(0, 0, -3.2) * CFrame.Angles(math.rad(-20), 0, 0)
+	tool.Grip = CFrame.new(0, 0, 3.2) * CFrame.Angles(math.rad(-20), 0, 0)
 
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
@@ -56,16 +56,31 @@ function ShopService.GiveRodTool(player: Player)
 	reel.Material = Enum.Material.Metal
 	reel.CanCollide = false
 	reel.Massless = true
-	reel.CFrame = handle.CFrame * CFrame.new(0.4, -0.2, -2.4)
+	reel.CFrame = handle.CFrame * CFrame.new(0.4, -0.2, 2.4)
 	local w = Instance.new("WeldConstraint")
 	w.Part0 = handle
 	w.Part1 = reel
 	w.Parent = reel
 	reel.Parent = tool
 
+	-- Korkgriff am hinteren Ende
+	local cork = Instance.new("Part")
+	cork.Name = "Cork"
+	cork.Size = Vector3.new(0.45, 0.45, 1.5)
+	cork.Color = Color3.fromRGB(205, 165, 115)
+	cork.Material = Enum.Material.Wood
+	cork.CanCollide = false
+	cork.Massless = true
+	cork.CFrame = handle.CFrame * CFrame.new(0, 0, 2.8)
+	local corkWeld = Instance.new("WeldConstraint")
+	corkWeld.Part0 = handle
+	corkWeld.Part1 = cork
+	corkWeld.Parent = cork
+	cork.Parent = tool
+
 	local tip = Instance.new("Attachment")
 	tip.Name = "Tip"
-	tip.Position = Vector3.new(0, 0, 3.45)
+	tip.Position = Vector3.new(0, 0, -3.45)
 	tip.Parent = handle
 
 	tool.Parent = player:FindFirstChild("Backpack")

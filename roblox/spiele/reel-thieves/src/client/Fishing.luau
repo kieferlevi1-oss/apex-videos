@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local ContextActionService = game:GetService("ContextActionService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
@@ -38,6 +39,7 @@ local fishIcon: TextLabel
 local progressFill: Frame
 local hintLabel: TextLabel
 local catchCard: Frame
+local holdTouch: InputObject? = nil -- welcher Finger hält gerade
 
 local bobber: Part? = nil
 local beam: Beam? = nil
@@ -52,6 +54,22 @@ local function currentTool(): Tool?
 		return tool
 	end
 	return nil
+end
+
+-- Angel in die Hand nehmen, falls sie noch im Rucksack ist
+local function ensureTool(): Tool?
+	local tool = currentTool()
+	if tool then
+		return tool
+	end
+	local char = player.Character
+	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	local stored = if backpack then backpack:FindFirstChild("Fishing Rod") else nil
+	if hum and hum.Health > 0 and stored and stored:IsA("Tool") then
+		hum:EquipTool(stored)
+	end
+	return currentTool()
 end
 
 local function rootPart(): BasePart?
@@ -184,7 +202,7 @@ end
 local function reel(token: string, difficulty: number, control: number, auto: boolean, rarityColor: Color3)
 	state = "reeling"
 	reelFrame.Visible = true
-	hintLabel.Text = if auto then "🤖 Auto Reel is catching it…" else "HOLD to keep the green bar on the fish!"
+	hintLabel.Text = if auto then "🤖 Auto Reel is catching it…" else if UserInputService.TouchEnabled then "HOLD the button – keep green on the fish!" else "HOLD click, Q or SPACE – keep green on the fish!"
 	fishIcon.TextColor3 = rarityColor
 	local width = math.clamp(control, 0.12, 0.6)
 	zoneFrame.Size = UDim2.new(width, 0, 1, 0)
@@ -196,6 +214,11 @@ local function reel(token: string, difficulty: number, control: number, auto: bo
 	local progress = Config.Fishing.ProgressStart
 	local done: boolean? = nil
 	local t = 0
+	-- Leertaste und A-Knopf steuern jetzt den Balken statt zu springen
+	ContextActionService:BindActionAtPriority("ReelHold", function(_name, inputState)
+		holding = inputState == Enum.UserInputState.Begin
+		return Enum.ContextActionResult.Sink
+	end, false, 3000, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
 	local conn: RBXScriptConnection
 	conn = RunService.RenderStepped:Connect(function(dt)
 		t += dt
@@ -211,22 +234,23 @@ local function reel(token: string, difficulty: number, control: number, auto: bo
 			local desired = math.clamp(fishX - width / 2, 0, 1 - width)
 			zoneX += (desired - zoneX) * math.min(1, dt * 8)
 		else
-			local accel = if holding then 2.6 else -2.2
-			zoneV = math.clamp(zoneV + accel * dt, -1.2, 1.2)
+			-- Balken folgt direkt der Eingabe: weich anfahren, aber ohne langes Nachrutschen
+			local targetV = if holding then 0.95 else -0.8
+			zoneV += (targetV - zoneV) * math.min(1, dt * 7)
 			zoneX += zoneV * dt
 			if zoneX <= 0 then
 				zoneX = 0
-				zoneV = math.max(zoneV, 0) * 0.3
+				zoneV = math.max(zoneV, 0)
 			elseif zoneX >= 1 - width then
 				zoneX = 1 - width
-				zoneV = math.min(zoneV, 0) * -0.3
+				zoneV = math.min(zoneV, 0)
 			end
 		end
 
 		local insideZone = fishX >= zoneX and fishX <= zoneX + width
 		if insideZone then
 			progress += Config.Fishing.ProgressGain * dt
-		else
+		elseif t > 1 then -- erste Sekunde ohne Verlust, zum Reinfinden
 			progress -= Config.Fishing.ProgressLoss * dt
 		end
 		zoneFrame.Position = UDim2.fromScale(zoneX, 0)
@@ -245,6 +269,7 @@ local function reel(token: string, difficulty: number, control: number, auto: bo
 	while done == nil do
 		task.wait()
 	end
+	ContextActionService:UnbindAction("ReelHold")
 	reelFrame.Visible = false
 	cleanupLine()
 	local ok, res = pcall(function()
@@ -323,40 +348,104 @@ end
 -- Eingaben
 ------------------------------------------------------------------------
 local function isPress(input: InputObject): boolean
-	return input.UserInputType == Enum.UserInputType.MouseButton1
-		or input.UserInputType == Enum.UserInputType.Touch
-		or input.KeyCode == Enum.KeyCode.Space
-		or input.KeyCode == Enum.KeyCode.ButtonR2
-		or input.KeyCode == Enum.KeyCode.ButtonA
+	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.ButtonR2
+end
+
+-- Blickrichtung der Kamera übernehmen, damit der Wurf dahin geht, wo man hinschaut
+local function faceCamera()
+	local root = rootPart()
+	local camera = Workspace.CurrentCamera
+	if not root or not camera then
+		return
+	end
+	local look = camera.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude > 0.05 then
+		root.CFrame = CFrame.lookAt(root.Position, root.Position + flat.Unit)
+	end
+end
+
+local function startCharge()
+	if state ~= "idle" or not ensureTool() then
+		return
+	end
+	state = "charging"
+	faceCamera()
+	chargeStart = os.clock()
+	powerFrame.Visible = true
+	task.spawn(function()
+		while state == "charging" do
+			local t = (os.clock() - chargeStart) * 1.3
+			power = 1 - math.abs((t % 2) - 1) -- pendelt 0..1..0
+			powerFill.Size = UDim2.fromScale(power, 1)
+			powerFill.BackgroundColor3 = if power > 0.8 then Ui.Colors.Green elseif power > 0.4 then Ui.Colors.Gold else Ui.Colors.Red
+			task.wait()
+		end
+	end)
+end
+
+local function releaseCharge()
+	if state == "charging" then
+		task.spawn(doCast)
+	end
+end
+
+local function cancelCharge()
+	if state == "charging" then
+		state = "idle"
+		powerFrame.Visible = false
+	end
+end
+
+-- Gemeinsame Eingabe für Taste Q und Handy-Knopf
+local function press()
+	holding = true
+	startCharge()
+end
+
+local function release()
+	holding = false
+	releaseCharge()
 end
 
 local function hookTool(tool: Tool)
-	tool.Activated:Connect(function()
-		if state ~= "idle" then
-			return
+	tool.Activated:Connect(startCharge)
+	tool.Deactivated:Connect(releaseCharge)
+	tool.Unequipped:Connect(cancelCharge)
+end
+
+-- Großer Angel-Knopf für Handy und Tablet, links neben dem Sprung-Knopf
+local function buildTouchButton(screen: ScreenGui)
+	local b = Ui.button({
+		Text = "🎣 CAST",
+		BackgroundColor3 = Ui.Colors.Green,
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -190, 1, -24),
+		Size = UDim2.fromOffset(104, 104),
+		Parent = screen,
+	}, function() end)
+	local corner = b:FindFirstChildOfClass("UICorner")
+	if corner then
+		corner.CornerRadius = UDim.new(0.5, 0)
+	end
+	local function place()
+		local small = screen.AbsoluteSize.Y < 520
+		b.Position = if small then UDim2.new(1, -108, 1, -12) else UDim2.new(1, -190, 1, -24)
+		b.Size = if small then UDim2.fromOffset(84, 84) else UDim2.fromOffset(104, 104)
+	end
+	place()
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	b.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch and not holdTouch then
+			holdTouch = input
+			press()
 		end
-		state = "charging"
-		chargeStart = os.clock()
-		powerFrame.Visible = true
-		task.spawn(function()
-			while state == "charging" do
-				local t = (os.clock() - chargeStart) * 1.3
-				power = 1 - math.abs((t % 2) - 1) -- pendelt 0..1..0
-				powerFill.Size = UDim2.fromScale(power, 1)
-				powerFill.BackgroundColor3 = if power > 0.8 then Ui.Colors.Green elseif power > 0.4 then Ui.Colors.Gold else Ui.Colors.Red
-				task.wait()
-			end
-		end)
 	end)
-	tool.Deactivated:Connect(function()
-		if state == "charging" then
-			task.spawn(doCast)
-		end
-	end)
-	tool.Unequipped:Connect(function()
-		if state == "charging" then
-			state = "idle"
-			powerFrame.Visible = false
+	task.spawn(function()
+		while b.Parent do
+			b.Text = if state == "reeling" then "HOLD!" elseif state == "waiting" then "⏳ WAIT" elseif state == "charging" then "LET GO!" else "🎣 CAST"
+			b.BackgroundColor3 = if state == "waiting" then Ui.Colors.Grey elseif state == "reeling" then Ui.Colors.Gold else Ui.Colors.Green
+			task.wait(0.1)
 		end
 	end)
 end
@@ -364,17 +453,45 @@ end
 function Fishing.Init(screen: ScreenGui, notifyFn: Notify)
 	notify = notifyFn
 	buildUi(screen)
+	if UserInputService.TouchEnabled then
+		buildTouchButton(screen)
+	end
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if isPress(input) and (not processed or input.UserInputType ~= Enum.UserInputType.Keyboard) then
+		if isPress(input) then
+			holding = true
+		elseif input.UserInputType == Enum.UserInputType.Touch and not processed and not holdTouch then
+			-- Tippen in die Welt zählt auch; Steuerkreis und Knöpfe nicht
+			holdTouch = input
 			holding = true
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
 		if isPress(input) then
 			holding = false
+		elseif holdTouch and input == holdTouch then
+			holdTouch = nil
+			release()
 		end
 	end)
+	-- Fenster verlassen: nichts bleibt "gedrückt" hängen
+	UserInputService.WindowFocusReleased:Connect(function()
+		holding = false
+		holdTouch = nil
+		cancelCharge()
+	end)
+	-- Taste Q (F ist schon Klauen): Angel nehmen, auswerfen und kurbeln
+	ContextActionService:BindAction("ReelFish", function(_name, inputState)
+		if inputState == Enum.UserInputState.Begin then
+			press()
+		elseif inputState == Enum.UserInputState.End then
+			release()
+		else
+			holding = false
+			cancelCharge()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.KeyCode.Q)
 
 	local function watch(container: Instance)
 		container.ChildAdded:Connect(function(child)

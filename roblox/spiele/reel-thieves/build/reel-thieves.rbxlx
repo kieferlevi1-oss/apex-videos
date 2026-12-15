@@ -39,7 +39,7 @@ local Config = {}
 
 Config.GameName = "Reel Thieves"
 Config.DataStoreName = "ReelThieves_v1"
-Config.Version = "1.0.0"
+Config.Version = "1.1.0"
 
 ------------------------------------------------------------------------
 -- Wirtschaft
@@ -315,7 +315,7 @@ end
 
 Config.Tutorial = {
 	"Welcome to REEL THIEVES! 🎣",
-	"Equip your rod, walk onto a dock and hold click to cast.",
+	"Walk onto a dock. HOLD click (or Q) and let go to cast!",
 	"When a fish bites, hold to keep the green bar on the fish!",
 	"Put fish in your aquarium (🎒 Bag) – they earn cash every second.",
 	"Step on the GREEN pad at your base to collect cash.",
@@ -601,8 +601,12 @@ function FishModel.Build(fishId: string, mutation: string, scale: number): Model
 	fin.Parent = model
 	weld(body, fin)
 
-	-- Augen auf beiden Seiten
+	-- Augen und Brustflossen auf beiden Seiten
 	for _, side in { -1, 1 } do
+		local sideFin = newPart("SideFin", Vector3.new(0.7 * s, 0.12 * s, 0.5 * s), accentColor, material)
+		sideFin.CFrame = cf * CFrame.new(0.3 * s, -0.15 * s, side * 0.65 * s) * CFrame.Angles(math.rad(side * 25), math.rad(side * 30), 0)
+		sideFin.Parent = model
+		weld(body, sideFin)
 		local eye = newPart("Eye", Vector3.new(0.35 * s, 0.35 * s, 0.35 * s), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
 		sphereMesh(eye)
 		eye.CFrame = cf * CFrame.new(0.95 * s, 0.2 * s, side * 0.45 * s)
@@ -2282,7 +2286,8 @@ end
 
 local function setupLighting()
 	Lighting.ClockTime = 14.5
-	Lighting.Brightness = 2.5
+	Lighting.Brightness = 2.2
+	Lighting.ColorShift_Top = Color3.fromRGB(30, 22, 8)
 	Lighting.EnvironmentDiffuseScale = 0.5
 	Lighting.EnvironmentSpecularScale = 0.5
 	local atmosphere = Instance.new("Atmosphere")
@@ -2292,14 +2297,18 @@ local function setupLighting()
 	atmosphere.Decay = Color3.fromRGB(110, 150, 200)
 	atmosphere.Parent = Lighting
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.5
-	bloom.Size = 28
-	bloom.Threshold = 1.7
+	bloom.Intensity = 0.35
+	bloom.Size = 24
+	bloom.Threshold = 1.9
 	bloom.Parent = Lighting
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.Saturation = 0.18
 	cc.Contrast = 0.06
 	cc.Parent = Lighting
+	local rays = Instance.new("SunRaysEffect")
+	rays.Intensity = 0.06
+	rays.Spread = 0.6
+	rays.Parent = Lighting
 	if not Lighting:FindFirstChildOfClass("Sky") then
 		Instance.new("Sky").Parent = Lighting
 	end
@@ -2307,8 +2316,12 @@ end
 
 local function setupTerrain()
 	local terrain = Workspace.Terrain
-	terrain.WaterColor = Color3.fromRGB(40, 140, 190)
-	terrain.WaterTransparency = 0.55
+	local clouds = Instance.new("Clouds")
+	clouds.Cover = 0.55
+	clouds.Density = 0.5
+	clouds.Parent = terrain
+	terrain.WaterColor = Color3.fromRGB(25, 120, 165)
+	terrain.WaterTransparency = 0.45
 	terrain.WaterWaveSize = 0.12
 	terrain.WaterWaveSpeed = 8
 	terrain.WaterReflectance = 0.4
@@ -2317,6 +2330,8 @@ local function setupTerrain()
 end
 
 local function tree(position: Vector3, scale: number, rng: Random)
+	local green = Color3.fromRGB(70 + rng:NextInteger(0, 30), 145 + rng:NextInteger(0, 35), 70)
+	local turn = rng:NextNumber(0, 6)
 	part({
 		Name = "Trunk",
 		Size = Vector3.new(2, 10, 2) * scale,
@@ -2328,11 +2343,115 @@ local function tree(position: Vector3, scale: number, rng: Random)
 		Name = "Leaves",
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(11, 11, 11) * scale,
-		Color = Color3.fromRGB(60 + rng:NextInteger(0, 40), 160 + rng:NextInteger(0, 40), 80),
-		Material = Enum.Material.Grass,
+		Color = green,
+		Material = Enum.Material.LeafyGrass,
 		CanCollide = false,
 		CFrame = CFrame.new(position + Vector3.new(0, 12 * scale, 0)),
 	})
+	-- zwei kleinere Kronen, damit der Baum nicht wie eine Kugel aussieht
+	for i = 1, 2 do
+		local angle = turn + i * 2.4
+		part({
+			Name = "Leaves",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(7.5, 7.5, 7.5) * scale,
+			Color = green:Lerp(Color3.new(0, 0, 0), 0.08 * i),
+			Material = Enum.Material.LeafyGrass,
+			CanCollide = false,
+			CFrame = CFrame.new(position + Vector3.new(math.cos(angle) * 4.5, 10 + i, math.sin(angle) * 4.5) * scale),
+		})
+	end
+end
+
+-- Nadelbaum aus vier flachen Scheiben
+local function pine(position: Vector3, scale: number)
+	part({
+		Name = "Trunk",
+		Size = Vector3.new(1.6, 6, 1.6) * scale,
+		Color = Color3.fromRGB(95, 65, 45),
+		Material = Enum.Material.Wood,
+		CFrame = CFrame.new(position + Vector3.new(0, 3 * scale, 0)),
+	})
+	for i, width in { 11, 8.5, 6, 3.2 } do
+		part({
+			Name = "Needles",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(3.4, width, width) * scale,
+			Color = Color3.fromRGB(45, 110 + i * 8, 70),
+			Material = Enum.Material.LeafyGrass,
+			CanCollide = false,
+			CFrame = CFrame.new(position + Vector3.new(0, (3 + i * 3) * scale, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		})
+	end
+end
+
+-- Laterne mit warmem Licht
+local function lantern(position: Vector3, height: number)
+	part({ Name = "LampPost", Size = Vector3.new(0.6, height, 0.6), CFrame = CFrame.new(position + Vector3.new(0, height / 2, 0)), Color = Color3.fromRGB(70, 50, 40), Material = Enum.Material.Wood })
+	local lamp = part({ Name = "Lamp", Size = Vector3.new(1.3, 1.5, 1.3), CFrame = CFrame.new(position + Vector3.new(0, height + 0.75, 0)), Color = Color3.fromRGB(255, 205, 120), Material = Enum.Material.Neon, CanCollide = false })
+	part({ Name = "LampRoof", Size = Vector3.new(1.9, 0.4, 1.9), CFrame = CFrame.new(position + Vector3.new(0, height + 1.7, 0)), Color = Color3.fromRGB(60, 45, 40), Material = Enum.Material.Wood, CanCollide = false })
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 200, 130)
+	light.Range = 16
+	light.Brightness = 0.8
+	light.Parent = lamp
+end
+
+local function bush(position: Vector3, scale: number)
+	for i, dx in { -1.6, 0, 1.6 } do
+		part({
+			Name = "Bush",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * (if i == 2 then 4.4 else 3.2) * scale,
+			Color = Color3.fromRGB(65, 140 + i * 8, 70),
+			Material = Enum.Material.LeafyGrass,
+			CanCollide = false,
+			CFrame = CFrame.new(position + Vector3.new(dx, 0.9, 0) * scale),
+		})
+	end
+end
+
+local function rock(position: Vector3, scale: number, rng: Random)
+	part({
+		Name = "Rock",
+		Size = Vector3.new(4, 2.6, 3.2) * scale,
+		Color = Color3.fromRGB(125, 125, 130),
+		Material = Enum.Material.Rock,
+		CFrame = CFrame.new(position + Vector3.new(0, 0.7 * scale, 0)) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)),
+	})
+end
+
+-- Deko zwischen den Basen, am Wasser und auf dem Spawn-Platz
+local function decorate(plazaX: number)
+	local rng = Random.new(21)
+	local petals = { Color3.fromRGB(255, 120, 160), Color3.fromRGB(255, 215, 90), Color3.fromRGB(245, 245, 255) }
+	for _, side in { -1, 1 } do
+		for _, x in { -90, 0, 90, 180 } do
+			lantern(Vector3.new(x, 0, side * 73), 8)
+			bush(Vector3.new(x - 4, 0, side * 84), 1)
+			bush(Vector3.new(x + 3, 0, side * 112), 1.2)
+			rock(Vector3.new(x + 4, 0, side * 96), 1, rng)
+			rock(Vector3.new(x - 3, 0, side * 130), 1.3, rng)
+			for _ = 1, 8 do
+				local spot = Vector3.new(x + rng:NextNumber(-7, 7), 0, side * rng:NextNumber(76, 140))
+				part({ Name = "Stem", Size = Vector3.new(0.15, 1.2, 0.15), CFrame = CFrame.new(spot + Vector3.new(0, 0.6, 0)), Color = Color3.fromRGB(70, 150, 70), CanCollide = false, CastShadow = false })
+				part({ Name = "Flower", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.7, CFrame = CFrame.new(spot + Vector3.new(0, 1.3, 0)), Color = petals[rng:NextInteger(1, #petals)], CanCollide = false, CastShadow = false })
+			end
+		end
+		-- Seerosen, weit genug weg von den Stegen
+		for _, x in { -158, -112, -70, -20, 22, 68, 112, 158 } do
+			local spot = Vector3.new(x + rng:NextNumber(-4, 4), 0.15, side * rng:NextNumber(38, 50))
+			part({ Name = "LilyPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.15, 4, 4), CFrame = CFrame.new(spot) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(70, 150, 80), Material = Enum.Material.LeafyGrass, CanCollide = false, CanQuery = false, CanTouch = false })
+		end
+	end
+	-- Kisten und Laternen am Spawn
+	for _, z in { -32, 32 } do
+		lantern(Vector3.new(plazaX + 32, 0.5, z), 9)
+		lantern(Vector3.new(plazaX - 4, 0.5, z), 9) -- nicht vor den Ranglisten
+	end
+	for i, spot in { Vector3.new(27, 2, -30), Vector3.new(27, 2, 30), Vector3.new(27, 5, 30) } do
+		part({ Name = "Crate", Size = Vector3.new(3, 3, 3), CFrame = CFrame.new(Vector3.new(plazaX, 0, 0) + spot) * CFrame.Angles(0, i * 0.4, 0), Color = Color3.fromRGB(170, 120, 70), Material = Enum.Material.WoodPlanks })
+	end
 end
 
 local function buildPlot(index: number, cx: number, side: number): PlotInfo
@@ -2349,21 +2468,29 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 	end
 
 	local hue = (index - 1) / Config.PlotCount
-	local floorColor = Color3.fromHSV(hue, 0.18, 0.95)
-	local accent = Color3.fromHSV(hue, 0.65, 1)
+	local accent = Color3.fromHSV(hue, 0.6, 0.95)
+	local floorColor = Color3.fromRGB(200, 160, 115):Lerp(accent, 0.15)
 
 	part({ Name = "Floor", Parent = model, Size = Vector3.new(PLOT_W, 1, PLOT_D), CFrame = CFrame.new(cx, 0, centerZ), Color = floorColor, Material = Enum.Material.WoodPlanks })
 
-	local wall = Color3.fromRGB(240, 240, 245)
-	part({ Name = "WallBack", Parent = model, Size = Vector3.new(PLOT_W, WALL_H, 2), CFrame = CFrame.new(cx, WALL_H / 2, backZ), Color = wall })
-	part({ Name = "WallL", Parent = model, Size = Vector3.new(2, WALL_H, PLOT_D), CFrame = CFrame.new(cx - PLOT_W / 2, WALL_H / 2, centerZ), Color = wall })
-	part({ Name = "WallR", Parent = model, Size = Vector3.new(2, WALL_H, PLOT_D), CFrame = CFrame.new(cx + PLOT_W / 2, WALL_H / 2, centerZ), Color = wall })
+	local wall = Color3.fromRGB(235, 222, 198)
+	part({ Name = "WallBack", Parent = model, Size = Vector3.new(PLOT_W, WALL_H, 2), CFrame = CFrame.new(cx, WALL_H / 2, backZ), Color = wall, Material = Enum.Material.Plaster })
+	part({ Name = "WallL", Parent = model, Size = Vector3.new(2, WALL_H, PLOT_D), CFrame = CFrame.new(cx - PLOT_W / 2, WALL_H / 2, centerZ), Color = wall, Material = Enum.Material.Plaster })
+	part({ Name = "WallR", Parent = model, Size = Vector3.new(2, WALL_H, PLOT_D), CFrame = CFrame.new(cx + PLOT_W / 2, WALL_H / 2, centerZ), Color = wall, Material = Enum.Material.Plaster })
 	local seg = (PLOT_W - ENTRANCE_W) / 2
 	for _, dir in { -1, 1 } do
-		part({ Name = "WallFront", Parent = model, Size = Vector3.new(seg, WALL_H, 2), CFrame = CFrame.new(cx + dir * (ENTRANCE_W / 2 + seg / 2), WALL_H / 2, frontZ), Color = wall })
+		part({ Name = "WallFront", Parent = model, Size = Vector3.new(seg, WALL_H, 2), CFrame = CFrame.new(cx + dir * (ENTRANCE_W / 2 + seg / 2), WALL_H / 2, frontZ), Color = wall, Material = Enum.Material.Plaster })
+		part({ Name = "BrickBase", Parent = model, Size = Vector3.new(seg, 2.2, 2.5), CFrame = CFrame.new(cx + dir * (ENTRANCE_W / 2 + seg / 2), 1.1, frontZ), Color = Color3.fromRGB(165, 95, 75), Material = Enum.Material.Brick })
+		-- Seitenwand: Ziegelsockel und farbige Kante
+		part({ Name = "BrickBase", Parent = model, Size = Vector3.new(2.5, 2.2, PLOT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, 1.1, centerZ), Color = Color3.fromRGB(165, 95, 75), Material = Enum.Material.Brick })
+		part({ Name = "Trim", Parent = model, Size = Vector3.new(2.4, 0.6, PLOT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, WALL_H + 0.25, centerZ), Color = accent, Material = Enum.Material.SmoothPlastic })
+		-- Holzpfosten an Eingang und Ecken
+		for _, post in { { dir * (ENTRANCE_W / 2 + 1), frontZ }, { dir * PLOT_W / 2, frontZ }, { dir * PLOT_W / 2, backZ } } do
+			part({ Name = "CornerPost", Parent = model, Size = Vector3.new(2.8, WALL_H + 1.5, 2.8), CFrame = CFrame.new(cx + post[1], (WALL_H + 1.5) / 2, post[2]), Color = WOOD:Lerp(Color3.new(0, 0, 0), 0.25), Material = Enum.Material.Wood })
+		end
 	end
 	for _, z in { frontZ, backZ } do
-		part({ Name = "Trim", Parent = model, Size = Vector3.new(PLOT_W + 2, 0.6, 2.4), CFrame = CFrame.new(cx, WALL_H + 0.3, z), Color = accent, Material = Enum.Material.Neon })
+		part({ Name = "Trim", Parent = model, Size = Vector3.new(PLOT_W + 2, 0.6, 2.4), CFrame = CFrame.new(cx, WALL_H + 0.3, z), Color = accent, Material = Enum.Material.SmoothPlastic })
 	end
 
 	local barrier = part({
@@ -2392,15 +2519,15 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 				Parent = model,
 				Size = Vector3.new(10, 1, 10),
 				CFrame = CFrame.new(world(lx, 1, lz)),
-				Color = accent:Lerp(Color3.new(1, 1, 1), 0.5),
-				Material = Enum.Material.SmoothPlastic,
+				Color = Color3.fromRGB(225, 205, 160),
+				Material = Enum.Material.Sand,
 			})
 			pad:SetAttribute("TankIndex", n)
 			-- Glaswand + Wasser
 			part({ Name = "Glass", Parent = pad, Size = Vector3.new(10, 8, 10), CFrame = pad.CFrame * CFrame.new(0, 4.5, 0), Color = Color3.fromRGB(200, 240, 255), Material = Enum.Material.Glass, Transparency = 0.8, CanCollide = false, CanQuery = false, CanTouch = false })
 			part({ Name = "Water", Parent = pad, Size = Vector3.new(9.4, 6.5, 9.4), CFrame = pad.CFrame * CFrame.new(0, 3.8, 0), Color = Color3.fromRGB(60, 170, 230), Material = Enum.Material.SmoothPlastic, Transparency = 0.7, CanCollide = false, CanQuery = false, CanTouch = false })
 			table.insert(pads, pad)
-			table.insert(padLabels, billboard(pad, "", UDim2.fromScale(8, 3.5), Vector3.new(0, 7, 0), Color3.new(1, 1, 1), 70))
+			table.insert(padLabels, billboard(pad, "", UDim2.fromScale(6, 2.4), Vector3.new(0, 6.5, 0), Color3.new(1, 1, 1), 45))
 		end
 	end
 
@@ -2427,6 +2554,8 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 		part({ Name = "Post", Size = Vector3.new(1, 6, 1), CFrame = CFrame.new(cx + dx, -1.5, side * 31), Color = WOOD:Lerp(Color3.new(0, 0, 0), 0.3), Material = Enum.Material.Wood })
 	end
 
+	lantern(Vector3.new(cx + 3.5, 0.5, side * 33), 6)
+
 	return {
 		Index = index,
 		Model = model,
@@ -2448,9 +2577,12 @@ end
 
 local function stand(name: string, title: string, position: Vector3, color: Color3, uiKey: string, promptText: string)
 	local base = part({ Name = name, Size = Vector3.new(12, 4, 6), CFrame = CFrame.new(position + Vector3.new(0, 2, 0)), Color = WOOD, Material = Enum.Material.WoodPlanks })
-	part({ Name = "Roof", Size = Vector3.new(14, 1, 8), CFrame = CFrame.new(position + Vector3.new(0, 10, 0)), Color = color, Material = Enum.Material.SmoothPlastic })
+	-- gestreifte Markise
+	for i = 1, 7 do
+		part({ Name = "Roof", Size = Vector3.new(2, 0.8, 8), CFrame = CFrame.new(position + Vector3.new(-8 + i * 2, 10, 0)), Color = if i % 2 == 1 then color else Color3.fromRGB(245, 240, 230), Material = Enum.Material.Fabric })
+	end
 	for _, dx in { -6, 6 } do
-		part({ Name = "Pole", Size = Vector3.new(0.8, 6, 0.8), CFrame = CFrame.new(position + Vector3.new(dx, 7, 0)), Color = WOOD })
+		part({ Name = "Pole", Size = Vector3.new(0.8, 6, 0.8), CFrame = CFrame.new(position + Vector3.new(dx, 7, 0)), Color = WOOD, Material = Enum.Material.Wood })
 	end
 	billboard(base, title, UDim2.fromScale(18, 4), Vector3.new(0, 11, 0), color)
 	local prompt = Instance.new("ProximityPrompt")
@@ -2480,7 +2612,7 @@ function MapBuilder.Build(): MapInfo
 	setupTerrain()
 
 	-- Wiese rund um den See (Loch in der Mitte)
-	local grass = Color3.fromRGB(105, 195, 90)
+	local grass = Color3.fromRGB(95, 165, 80)
 	part({ Name = "GroundN", Size = Vector3.new(760, 4, 220), CFrame = CFrame.new(-40, -2, LAKE_Z + 110), Color = grass, Material = Enum.Material.Grass })
 	part({ Name = "GroundS", Size = Vector3.new(760, 4, 220), CFrame = CFrame.new(-40, -2, -LAKE_Z - 110), Color = grass, Material = Enum.Material.Grass })
 	part({ Name = "GroundW", Size = Vector3.new(240, 4, LAKE_Z * 2), CFrame = CFrame.new(-LAKE_X - 120, -2, 0), Color = grass, Material = Enum.Material.Grass })
@@ -2567,8 +2699,15 @@ function MapBuilder.Build(): MapInfo
 	for _ = 1, 45 do
 		local x = rng:NextNumber(-380, 300)
 		local zSide = if rng:NextNumber() < 0.5 then -1 else 1
-		tree(Vector3.new(x, 0, zSide * rng:NextNumber(165, 250)), rng:NextNumber(0.8, 1.5), rng)
+		local spot = Vector3.new(x, 0, zSide * rng:NextNumber(165, 250))
+		local scale = rng:NextNumber(0.8, 1.5)
+		if rng:NextNumber() < 0.35 then
+			pine(spot, scale)
+		else
+			tree(spot, scale, rng)
+		end
 	end
+	decorate(plazaX)
 
 	return { Plots = plots, Leaderboards = boards }
 end
@@ -3099,7 +3238,7 @@ function ShopService.GiveRodTool(player: Player)
 	tool.RequiresHandle = true
 	tool:SetAttribute("RodId", rod.Id)
 	-- Hand hält das hintere Ende, die Rute zeigt nach vorn und leicht nach oben
-	tool.Grip = CFrame.new(0, 0, -3.2) * CFrame.Angles(math.rad(-20), 0, 0)
+	tool.Grip = CFrame.new(0, 0, 3.2) * CFrame.Angles(math.rad(-20), 0, 0)
 
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
@@ -3118,16 +3257,31 @@ function ShopService.GiveRodTool(player: Player)
 	reel.Material = Enum.Material.Metal
 	reel.CanCollide = false
 	reel.Massless = true
-	reel.CFrame = handle.CFrame * CFrame.new(0.4, -0.2, -2.4)
+	reel.CFrame = handle.CFrame * CFrame.new(0.4, -0.2, 2.4)
 	local w = Instance.new("WeldConstraint")
 	w.Part0 = handle
 	w.Part1 = reel
 	w.Parent = reel
 	reel.Parent = tool
 
+	-- Korkgriff am hinteren Ende
+	local cork = Instance.new("Part")
+	cork.Name = "Cork"
+	cork.Size = Vector3.new(0.45, 0.45, 1.5)
+	cork.Color = Color3.fromRGB(205, 165, 115)
+	cork.Material = Enum.Material.Wood
+	cork.CanCollide = false
+	cork.Massless = true
+	cork.CFrame = handle.CFrame * CFrame.new(0, 0, 2.8)
+	local corkWeld = Instance.new("WeldConstraint")
+	corkWeld.Part0 = handle
+	corkWeld.Part1 = cork
+	corkWeld.Parent = cork
+	cork.Parent = tool
+
 	local tip = Instance.new("Attachment")
 	tip.Name = "Tip"
-	tip.Position = Vector3.new(0, 0, 3.45)
+	tip.Position = Vector3.new(0, 0, -3.45)
 	tip.Parent = handle
 
 	tool.Parent = player:FindFirstChild("Backpack")
@@ -3536,6 +3690,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local ContextActionService = game:GetService("ContextActionService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
@@ -3567,6 +3722,7 @@ local fishIcon: TextLabel
 local progressFill: Frame
 local hintLabel: TextLabel
 local catchCard: Frame
+local holdTouch: InputObject? = nil -- welcher Finger hält gerade
 
 local bobber: Part? = nil
 local beam: Beam? = nil
@@ -3581,6 +3737,22 @@ local function currentTool(): Tool?
 		return tool
 	end
 	return nil
+end
+
+-- Angel in die Hand nehmen, falls sie noch im Rucksack ist
+local function ensureTool(): Tool?
+	local tool = currentTool()
+	if tool then
+		return tool
+	end
+	local char = player.Character
+	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	local stored = if backpack then backpack:FindFirstChild("Fishing Rod") else nil
+	if hum and hum.Health > 0 and stored and stored:IsA("Tool") then
+		hum:EquipTool(stored)
+	end
+	return currentTool()
 end
 
 local function rootPart(): BasePart?
@@ -3713,7 +3885,7 @@ end
 local function reel(token: string, difficulty: number, control: number, auto: boolean, rarityColor: Color3)
 	state = "reeling"
 	reelFrame.Visible = true
-	hintLabel.Text = if auto then "🤖 Auto Reel is catching it…" else "HOLD to keep the green bar on the fish!"
+	hintLabel.Text = if auto then "🤖 Auto Reel is catching it…" else if UserInputService.TouchEnabled then "HOLD the button – keep green on the fish!" else "HOLD click, Q or SPACE – keep green on the fish!"
 	fishIcon.TextColor3 = rarityColor
 	local width = math.clamp(control, 0.12, 0.6)
 	zoneFrame.Size = UDim2.new(width, 0, 1, 0)
@@ -3725,6 +3897,11 @@ local function reel(token: string, difficulty: number, control: number, auto: bo
 	local progress = Config.Fishing.ProgressStart
 	local done: boolean? = nil
 	local t = 0
+	-- Leertaste und A-Knopf steuern jetzt den Balken statt zu springen
+	ContextActionService:BindActionAtPriority("ReelHold", function(_name, inputState)
+		holding = inputState == Enum.UserInputState.Begin
+		return Enum.ContextActionResult.Sink
+	end, false, 3000, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
 	local conn: RBXScriptConnection
 	conn = RunService.RenderStepped:Connect(function(dt)
 		t += dt
@@ -3740,22 +3917,23 @@ local function reel(token: string, difficulty: number, control: number, auto: bo
 			local desired = math.clamp(fishX - width / 2, 0, 1 - width)
 			zoneX += (desired - zoneX) * math.min(1, dt * 8)
 		else
-			local accel = if holding then 2.6 else -2.2
-			zoneV = math.clamp(zoneV + accel * dt, -1.2, 1.2)
+			-- Balken folgt direkt der Eingabe: weich anfahren, aber ohne langes Nachrutschen
+			local targetV = if holding then 0.95 else -0.8
+			zoneV += (targetV - zoneV) * math.min(1, dt * 7)
 			zoneX += zoneV * dt
 			if zoneX <= 0 then
 				zoneX = 0
-				zoneV = math.max(zoneV, 0) * 0.3
+				zoneV = math.max(zoneV, 0)
 			elseif zoneX >= 1 - width then
 				zoneX = 1 - width
-				zoneV = math.min(zoneV, 0) * -0.3
+				zoneV = math.min(zoneV, 0)
 			end
 		end
 
 		local insideZone = fishX >= zoneX and fishX <= zoneX + width
 		if insideZone then
 			progress += Config.Fishing.ProgressGain * dt
-		else
+		elseif t > 1 then -- erste Sekunde ohne Verlust, zum Reinfinden
 			progress -= Config.Fishing.ProgressLoss * dt
 		end
 		zoneFrame.Position = UDim2.fromScale(zoneX, 0)
@@ -3774,6 +3952,7 @@ local function reel(token: string, difficulty: number, control: number, auto: bo
 	while done == nil do
 		task.wait()
 	end
+	ContextActionService:UnbindAction("ReelHold")
 	reelFrame.Visible = false
 	cleanupLine()
 	local ok, res = pcall(function()
@@ -3852,40 +4031,104 @@ end
 -- Eingaben
 ------------------------------------------------------------------------
 local function isPress(input: InputObject): boolean
-	return input.UserInputType == Enum.UserInputType.MouseButton1
-		or input.UserInputType == Enum.UserInputType.Touch
-		or input.KeyCode == Enum.KeyCode.Space
-		or input.KeyCode == Enum.KeyCode.ButtonR2
-		or input.KeyCode == Enum.KeyCode.ButtonA
+	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.ButtonR2
+end
+
+-- Blickrichtung der Kamera übernehmen, damit der Wurf dahin geht, wo man hinschaut
+local function faceCamera()
+	local root = rootPart()
+	local camera = Workspace.CurrentCamera
+	if not root or not camera then
+		return
+	end
+	local look = camera.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude > 0.05 then
+		root.CFrame = CFrame.lookAt(root.Position, root.Position + flat.Unit)
+	end
+end
+
+local function startCharge()
+	if state ~= "idle" or not ensureTool() then
+		return
+	end
+	state = "charging"
+	faceCamera()
+	chargeStart = os.clock()
+	powerFrame.Visible = true
+	task.spawn(function()
+		while state == "charging" do
+			local t = (os.clock() - chargeStart) * 1.3
+			power = 1 - math.abs((t % 2) - 1) -- pendelt 0..1..0
+			powerFill.Size = UDim2.fromScale(power, 1)
+			powerFill.BackgroundColor3 = if power > 0.8 then Ui.Colors.Green elseif power > 0.4 then Ui.Colors.Gold else Ui.Colors.Red
+			task.wait()
+		end
+	end)
+end
+
+local function releaseCharge()
+	if state == "charging" then
+		task.spawn(doCast)
+	end
+end
+
+local function cancelCharge()
+	if state == "charging" then
+		state = "idle"
+		powerFrame.Visible = false
+	end
+end
+
+-- Gemeinsame Eingabe für Taste Q und Handy-Knopf
+local function press()
+	holding = true
+	startCharge()
+end
+
+local function release()
+	holding = false
+	releaseCharge()
 end
 
 local function hookTool(tool: Tool)
-	tool.Activated:Connect(function()
-		if state ~= "idle" then
-			return
+	tool.Activated:Connect(startCharge)
+	tool.Deactivated:Connect(releaseCharge)
+	tool.Unequipped:Connect(cancelCharge)
+end
+
+-- Großer Angel-Knopf für Handy und Tablet, links neben dem Sprung-Knopf
+local function buildTouchButton(screen: ScreenGui)
+	local b = Ui.button({
+		Text = "🎣 CAST",
+		BackgroundColor3 = Ui.Colors.Green,
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -190, 1, -24),
+		Size = UDim2.fromOffset(104, 104),
+		Parent = screen,
+	}, function() end)
+	local corner = b:FindFirstChildOfClass("UICorner")
+	if corner then
+		corner.CornerRadius = UDim.new(0.5, 0)
+	end
+	local function place()
+		local small = screen.AbsoluteSize.Y < 520
+		b.Position = if small then UDim2.new(1, -108, 1, -12) else UDim2.new(1, -190, 1, -24)
+		b.Size = if small then UDim2.fromOffset(84, 84) else UDim2.fromOffset(104, 104)
+	end
+	place()
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	b.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch and not holdTouch then
+			holdTouch = input
+			press()
 		end
-		state = "charging"
-		chargeStart = os.clock()
-		powerFrame.Visible = true
-		task.spawn(function()
-			while state == "charging" do
-				local t = (os.clock() - chargeStart) * 1.3
-				power = 1 - math.abs((t % 2) - 1) -- pendelt 0..1..0
-				powerFill.Size = UDim2.fromScale(power, 1)
-				powerFill.BackgroundColor3 = if power > 0.8 then Ui.Colors.Green elseif power > 0.4 then Ui.Colors.Gold else Ui.Colors.Red
-				task.wait()
-			end
-		end)
 	end)
-	tool.Deactivated:Connect(function()
-		if state == "charging" then
-			task.spawn(doCast)
-		end
-	end)
-	tool.Unequipped:Connect(function()
-		if state == "charging" then
-			state = "idle"
-			powerFrame.Visible = false
+	task.spawn(function()
+		while b.Parent do
+			b.Text = if state == "reeling" then "HOLD!" elseif state == "waiting" then "⏳ WAIT" elseif state == "charging" then "LET GO!" else "🎣 CAST"
+			b.BackgroundColor3 = if state == "waiting" then Ui.Colors.Grey elseif state == "reeling" then Ui.Colors.Gold else Ui.Colors.Green
+			task.wait(0.1)
 		end
 	end)
 end
@@ -3893,17 +4136,45 @@ end
 function Fishing.Init(screen: ScreenGui, notifyFn: Notify)
 	notify = notifyFn
 	buildUi(screen)
+	if UserInputService.TouchEnabled then
+		buildTouchButton(screen)
+	end
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if isPress(input) and (not processed or input.UserInputType ~= Enum.UserInputType.Keyboard) then
+		if isPress(input) then
+			holding = true
+		elseif input.UserInputType == Enum.UserInputType.Touch and not processed and not holdTouch then
+			-- Tippen in die Welt zählt auch; Steuerkreis und Knöpfe nicht
+			holdTouch = input
 			holding = true
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
 		if isPress(input) then
 			holding = false
+		elseif holdTouch and input == holdTouch then
+			holdTouch = nil
+			release()
 		end
 	end)
+	-- Fenster verlassen: nichts bleibt "gedrückt" hängen
+	UserInputService.WindowFocusReleased:Connect(function()
+		holding = false
+		holdTouch = nil
+		cancelCharge()
+	end)
+	-- Taste Q (F ist schon Klauen): Angel nehmen, auswerfen und kurbeln
+	ContextActionService:BindAction("ReelFish", function(_name, inputState)
+		if inputState == Enum.UserInputState.Begin then
+			press()
+		elseif inputState == Enum.UserInputState.End then
+			release()
+		else
+			holding = false
+			cancelCharge()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.KeyCode.Q)
 
 	local function watch(container: Instance)
 		container.ChildAdded:Connect(function(child)
@@ -3948,6 +4219,7 @@ return Fishing
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
@@ -4066,12 +4338,12 @@ Ui.stroke(4).Parent = cashPill
 local cashLabel = Ui.label({ Text = "💰 $0", Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 2), TextColor3 = Color3.fromRGB(140, 255, 140), Parent = cashPill })
 local incomeLabel = Ui.label({ Text = "+$0/s", Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 34), TextColor3 = C.Sub, Parent = cashPill })
 
--- Boosts oben rechts
-local boostList = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(240, 200), BackgroundTransparency = 1, Parent = screen })
-Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = boostList })
+-- Boosts oben links neben der Seitenleiste (rechts liegt die Roblox-Spielerliste)
+local boostList = Ui.new("Frame", { Position = UDim2.fromOffset(94, 8), Size = UDim2.fromOffset(155, 200), BackgroundTransparency = 1, Parent = screen })
+Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = boostList })
 
 local function boostRow(order: number, color: Color3): TextLabel
-	return Ui.label({ Text = "", TextColor3 = color, Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Right, LayoutOrder = order, Visible = false, Parent = boostList })
+	return Ui.label({ Text = "", TextColor3 = color, Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = order, Visible = false, Parent = boostList })
 end
 local luckRow = boostRow(1, Color3.fromRGB(140, 255, 160))
 local eventRow = boostRow(2, Color3.fromRGB(80, 220, 255))
@@ -4515,19 +4787,43 @@ end
 -- Linke Knopfleiste
 ------------------------------------------------------------------------
 local sideBar = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(74, 6 * 80), BackgroundTransparency = 1, Parent = screen })
-Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = sideBar })
+local sideGrid = Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(72, 72), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = sideBar })
 
-local function sideButton(order: number, icon: string, text: string, color: Color3, onClick: () -> ()): TextButton
+-- Kleine Bildschirme (Handy): zwei Spalten oben links, damit der Steuerkreis unten frei bleibt
+local function layoutHud()
+	if screen.AbsoluteSize.Y < 500 then
+		sideBar.AnchorPoint = Vector2.zero
+		sideBar.Position = UDim2.fromOffset(8, 4)
+		sideBar.Size = UDim2.fromOffset(112, 168)
+		sideGrid.CellSize = UDim2.fromOffset(52, 52)
+		sideGrid.CellPadding = UDim2.fromOffset(6, 6)
+		boostList.Position = UDim2.fromOffset(128, 66)
+	else
+		sideBar.AnchorPoint = Vector2.new(0, 0.5)
+		sideBar.Position = UDim2.new(0, 10, 0.5, 0)
+		sideBar.Size = UDim2.fromOffset(74, 6 * 80)
+		sideGrid.CellSize = UDim2.fromOffset(72, 72)
+		sideGrid.CellPadding = UDim2.fromOffset(8, 8)
+		boostList.Position = UDim2.fromOffset(94, 8)
+	end
+end
+layoutHud()
+screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutHud)
+
+local function sideButton(order: number, icon: string, text: string, color: Color3, onClick: () -> (), key: string?): TextButton
 	local b = Ui.button({ Text = "", BackgroundColor3 = color, Size = UDim2.fromOffset(72, 72), LayoutOrder = order, Parent = sideBar }, onClick)
 	Ui.label({ Text = icon, Size = UDim2.fromScale(1, 0.62), Parent = b })
 	Ui.label({ Text = text, Position = UDim2.fromScale(0, 0.62), Size = UDim2.fromScale(1, 0.36), Parent = b })
+	if key and UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled then
+		Ui.label({ Text = key, TextColor3 = C.Sub, Size = UDim2.fromOffset(16, 16), Parent = b })
+	end
 	return b
 end
-sideButton(1, "🎒", "Bag", C.Blue, bagPanel.Toggle)
-sideButton(2, "🛒", "Shop", C.Gold, shopPanel.Toggle)
-sideButton(3, "📖", "Index", C.Purple, indexPanel.Toggle)
-local rewardsButton = sideButton(4, "🎁", "Rewards", C.Pink, rewardsPanel.Toggle)
-sideButton(5, "♻️", "Rebirth", Color3.fromRGB(120, 70, 220), rebirthPanel.Toggle)
+sideButton(1, "🎒", "Bag", C.Blue, bagPanel.Toggle, "B")
+sideButton(2, "🛒", "Shop", C.Gold, shopPanel.Toggle, "V")
+sideButton(3, "📖", "Index", C.Purple, indexPanel.Toggle, "N")
+local rewardsButton = sideButton(4, "🎁", "Rewards", C.Pink, rewardsPanel.Toggle, "R")
+sideButton(5, "♻️", "Rebirth", Color3.fromRGB(120, 70, 220), rebirthPanel.Toggle, "T")
 sideButton(6, "💎", "Robux", C.Green, function()
 	shopTab = "Robux"
 	shopPanel.Open()
@@ -4543,6 +4839,30 @@ rewardsPanel.OnOpen.Event:Connect(function()
 	updateRewardTimers()
 end)
 rebirthPanel.OnOpen.Event:Connect(renderRebirth)
+
+-- Tasten: PC-Buchstaben und Controller-Steuerkreuz öffnen Fenster, B-Knopf schließt
+local panelKeys = {
+	[Enum.KeyCode.B] = bagPanel,
+	[Enum.KeyCode.V] = shopPanel,
+	[Enum.KeyCode.N] = indexPanel,
+	[Enum.KeyCode.R] = rewardsPanel,
+	[Enum.KeyCode.T] = rebirthPanel,
+	[Enum.KeyCode.DPadLeft] = bagPanel,
+	[Enum.KeyCode.DPadUp] = shopPanel,
+	[Enum.KeyCode.DPadRight] = rewardsPanel,
+	[Enum.KeyCode.DPadDown] = rebirthPanel,
+}
+UserInputService.InputBegan:Connect(function(input, processed)
+	if input.KeyCode == Enum.KeyCode.ButtonB then
+		Ui.CloseOpen()
+		return
+	end
+	local panel = panelKeys[input.KeyCode]
+	if processed or not panel or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	panel.Toggle()
+end)
 
 -- Stände auf der Karte öffnen Fenster
 local panelByKey = { Shop = shopPanel, Bag = bagPanel, Rewards = rewardsPanel }
@@ -4727,6 +5047,8 @@ Fishing.Init(screen, notify)
 -- Kleine UI-Bibliothek: einheitlicher Look (runde Ecken, Umrandung, kräftige Farben).
 
 local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
 
 local Ui = {}
 
@@ -4842,6 +5164,19 @@ export type Panel = {
 
 local openPanel: Panel? = nil
 
+local function usingGamepad(): boolean
+	return string.sub(UserInputService:GetLastInputType().Name, 1, 7) == "Gamepad"
+end
+
+-- Offenes Fenster schließen (B-Knopf am Controller). true = es war eins offen
+function Ui.CloseOpen(): boolean
+	if openPanel then
+		openPanel.Close()
+		return true
+	end
+	return false
+end
+
 -- Fenster in der Bildschirmmitte mit Titel und X
 function Ui.panel(parent: Instance, title: string, color: Color3): Panel
 	local frame = Ui.new("Frame", {
@@ -4868,6 +5203,7 @@ function Ui.panel(parent: Instance, title: string, color: Color3): Panel
 		frame.Visible = false
 		if openPanel == panel then
 			openPanel = nil
+			GuiService.SelectedObject = nil
 		end
 	end
 	local function open()
@@ -4879,6 +5215,9 @@ function Ui.panel(parent: Instance, title: string, color: Color3): Panel
 		uiScale.Scale = 0.8
 		TweenService:Create(uiScale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 		onOpen:Fire()
+		if usingGamepad() then
+			GuiService:Select(frame)
+		end
 	end
 	panel = {
 		Frame = frame,

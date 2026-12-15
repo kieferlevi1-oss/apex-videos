@@ -3,6 +3,7 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
@@ -121,12 +122,12 @@ Ui.stroke(4).Parent = cashPill
 local cashLabel = Ui.label({ Text = "💰 $0", Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 2), TextColor3 = Color3.fromRGB(140, 255, 140), Parent = cashPill })
 local incomeLabel = Ui.label({ Text = "+$0/s", Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 34), TextColor3 = C.Sub, Parent = cashPill })
 
--- Boosts oben rechts
-local boostList = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(240, 200), BackgroundTransparency = 1, Parent = screen })
-Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = boostList })
+-- Boosts oben links neben der Seitenleiste (rechts liegt die Roblox-Spielerliste)
+local boostList = Ui.new("Frame", { Position = UDim2.fromOffset(94, 8), Size = UDim2.fromOffset(155, 200), BackgroundTransparency = 1, Parent = screen })
+Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = boostList })
 
 local function boostRow(order: number, color: Color3): TextLabel
-	return Ui.label({ Text = "", TextColor3 = color, Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Right, LayoutOrder = order, Visible = false, Parent = boostList })
+	return Ui.label({ Text = "", TextColor3 = color, Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = order, Visible = false, Parent = boostList })
 end
 local luckRow = boostRow(1, Color3.fromRGB(140, 255, 160))
 local eventRow = boostRow(2, Color3.fromRGB(80, 220, 255))
@@ -570,19 +571,43 @@ end
 -- Linke Knopfleiste
 ------------------------------------------------------------------------
 local sideBar = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(74, 6 * 80), BackgroundTransparency = 1, Parent = screen })
-Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = sideBar })
+local sideGrid = Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(72, 72), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = sideBar })
 
-local function sideButton(order: number, icon: string, text: string, color: Color3, onClick: () -> ()): TextButton
+-- Kleine Bildschirme (Handy): zwei Spalten oben links, damit der Steuerkreis unten frei bleibt
+local function layoutHud()
+	if screen.AbsoluteSize.Y < 500 then
+		sideBar.AnchorPoint = Vector2.zero
+		sideBar.Position = UDim2.fromOffset(8, 4)
+		sideBar.Size = UDim2.fromOffset(112, 168)
+		sideGrid.CellSize = UDim2.fromOffset(52, 52)
+		sideGrid.CellPadding = UDim2.fromOffset(6, 6)
+		boostList.Position = UDim2.fromOffset(128, 66)
+	else
+		sideBar.AnchorPoint = Vector2.new(0, 0.5)
+		sideBar.Position = UDim2.new(0, 10, 0.5, 0)
+		sideBar.Size = UDim2.fromOffset(74, 6 * 80)
+		sideGrid.CellSize = UDim2.fromOffset(72, 72)
+		sideGrid.CellPadding = UDim2.fromOffset(8, 8)
+		boostList.Position = UDim2.fromOffset(94, 8)
+	end
+end
+layoutHud()
+screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutHud)
+
+local function sideButton(order: number, icon: string, text: string, color: Color3, onClick: () -> (), key: string?): TextButton
 	local b = Ui.button({ Text = "", BackgroundColor3 = color, Size = UDim2.fromOffset(72, 72), LayoutOrder = order, Parent = sideBar }, onClick)
 	Ui.label({ Text = icon, Size = UDim2.fromScale(1, 0.62), Parent = b })
 	Ui.label({ Text = text, Position = UDim2.fromScale(0, 0.62), Size = UDim2.fromScale(1, 0.36), Parent = b })
+	if key and UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled then
+		Ui.label({ Text = key, TextColor3 = C.Sub, Size = UDim2.fromOffset(16, 16), Parent = b })
+	end
 	return b
 end
-sideButton(1, "🎒", "Bag", C.Blue, bagPanel.Toggle)
-sideButton(2, "🛒", "Shop", C.Gold, shopPanel.Toggle)
-sideButton(3, "📖", "Index", C.Purple, indexPanel.Toggle)
-local rewardsButton = sideButton(4, "🎁", "Rewards", C.Pink, rewardsPanel.Toggle)
-sideButton(5, "♻️", "Rebirth", Color3.fromRGB(120, 70, 220), rebirthPanel.Toggle)
+sideButton(1, "🎒", "Bag", C.Blue, bagPanel.Toggle, "B")
+sideButton(2, "🛒", "Shop", C.Gold, shopPanel.Toggle, "V")
+sideButton(3, "📖", "Index", C.Purple, indexPanel.Toggle, "N")
+local rewardsButton = sideButton(4, "🎁", "Rewards", C.Pink, rewardsPanel.Toggle, "R")
+sideButton(5, "♻️", "Rebirth", Color3.fromRGB(120, 70, 220), rebirthPanel.Toggle, "T")
 sideButton(6, "💎", "Robux", C.Green, function()
 	shopTab = "Robux"
 	shopPanel.Open()
@@ -598,6 +623,30 @@ rewardsPanel.OnOpen.Event:Connect(function()
 	updateRewardTimers()
 end)
 rebirthPanel.OnOpen.Event:Connect(renderRebirth)
+
+-- Tasten: PC-Buchstaben und Controller-Steuerkreuz öffnen Fenster, B-Knopf schließt
+local panelKeys = {
+	[Enum.KeyCode.B] = bagPanel,
+	[Enum.KeyCode.V] = shopPanel,
+	[Enum.KeyCode.N] = indexPanel,
+	[Enum.KeyCode.R] = rewardsPanel,
+	[Enum.KeyCode.T] = rebirthPanel,
+	[Enum.KeyCode.DPadLeft] = bagPanel,
+	[Enum.KeyCode.DPadUp] = shopPanel,
+	[Enum.KeyCode.DPadRight] = rewardsPanel,
+	[Enum.KeyCode.DPadDown] = rebirthPanel,
+}
+UserInputService.InputBegan:Connect(function(input, processed)
+	if input.KeyCode == Enum.KeyCode.ButtonB then
+		Ui.CloseOpen()
+		return
+	end
+	local panel = panelKeys[input.KeyCode]
+	if processed or not panel or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	panel.Toggle()
+end)
 
 -- Stände auf der Karte öffnen Fenster
 local panelByKey = { Shop = shopPanel, Bag = bagPanel, Rewards = rewardsPanel }

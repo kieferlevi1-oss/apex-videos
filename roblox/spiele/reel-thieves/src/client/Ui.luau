@@ -2,6 +2,8 @@
 -- Kleine UI-Bibliothek: einheitlicher Look (runde Ecken, Umrandung, kräftige Farben).
 
 local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
 
 local Ui = {}
 
@@ -117,6 +119,19 @@ export type Panel = {
 
 local openPanel: Panel? = nil
 
+local function usingGamepad(): boolean
+	return string.sub(UserInputService:GetLastInputType().Name, 1, 7) == "Gamepad"
+end
+
+-- Offenes Fenster schließen (B-Knopf am Controller). true = es war eins offen
+function Ui.CloseOpen(): boolean
+	if openPanel then
+		openPanel.Close()
+		return true
+	end
+	return false
+end
+
 -- Fenster in der Bildschirmmitte mit Titel und X
 function Ui.panel(parent: Instance, title: string, color: Color3): Panel
 	local frame = Ui.new("Frame", {
@@ -143,6 +158,7 @@ function Ui.panel(parent: Instance, title: string, color: Color3): Panel
 		frame.Visible = false
 		if openPanel == panel then
 			openPanel = nil
+			GuiService.SelectedObject = nil
 		end
 	end
 	local function open()
@@ -154,6 +170,9 @@ function Ui.panel(parent: Instance, title: string, color: Color3): Panel
 		uiScale.Scale = 0.8
 		TweenService:Create(uiScale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 		onOpen:Fire()
+		if usingGamepad() then
+			GuiService:Select(frame)
+		end
 	end
 	panel = {
 		Frame = frame,

@@ -98,7 +98,8 @@ end
 
 local function setupLighting()
 	Lighting.ClockTime = 14.5
-	Lighting.Brightness = 2.5
+	Lighting.Brightness = 2.2
+	Lighting.ColorShift_Top = Color3.fromRGB(30, 22, 8)
 	Lighting.EnvironmentDiffuseScale = 0.5
 	Lighting.EnvironmentSpecularScale = 0.5
 	local atmosphere = Instance.new("Atmosphere")
@@ -108,14 +109,18 @@ local function setupLighting()
 	atmosphere.Decay = Color3.fromRGB(110, 150, 200)
 	atmosphere.Parent = Lighting
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.5
-	bloom.Size = 28
-	bloom.Threshold = 1.7
+	bloom.Intensity = 0.35
+	bloom.Size = 24
+	bloom.Threshold = 1.9
 	bloom.Parent = Lighting
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.Saturation = 0.18
 	cc.Contrast = 0.06
 	cc.Parent = Lighting
+	local rays = Instance.new("SunRaysEffect")
+	rays.Intensity = 0.06
+	rays.Spread = 0.6
+	rays.Parent = Lighting
 	if not Lighting:FindFirstChildOfClass("Sky") then
 		Instance.new("Sky").Parent = Lighting
 	end
@@ -123,8 +128,12 @@ end
 
 local function setupTerrain()
 	local terrain = Workspace.Terrain
-	terrain.WaterColor = Color3.fromRGB(40, 140, 190)
-	terrain.WaterTransparency = 0.55
+	local clouds = Instance.new("Clouds")
+	clouds.Cover = 0.55
+	clouds.Density = 0.5
+	clouds.Parent = terrain
+	terrain.WaterColor = Color3.fromRGB(25, 120, 165)
+	terrain.WaterTransparency = 0.45
 	terrain.WaterWaveSize = 0.12
 	terrain.WaterWaveSpeed = 8
 	terrain.WaterReflectance = 0.4
@@ -133,6 +142,8 @@ local function setupTerrain()
 end
 
 local function tree(position: Vector3, scale: number, rng: Random)
+	local green = Color3.fromRGB(70 + rng:NextInteger(0, 30), 145 + rng:NextInteger(0, 35), 70)
+	local turn = rng:NextNumber(0, 6)
 	part({
 		Name = "Trunk",
 		Size = Vector3.new(2, 10, 2) * scale,
@@ -144,11 +155,115 @@ local function tree(position: Vector3, scale: number, rng: Random)
 		Name = "Leaves",
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(11, 11, 11) * scale,
-		Color = Color3.fromRGB(60 + rng:NextInteger(0, 40), 160 + rng:NextInteger(0, 40), 80),
-		Material = Enum.Material.Grass,
+		Color = green,
+		Material = Enum.Material.LeafyGrass,
 		CanCollide = false,
 		CFrame = CFrame.new(position + Vector3.new(0, 12 * scale, 0)),
 	})
+	-- zwei kleinere Kronen, damit der Baum nicht wie eine Kugel aussieht
+	for i = 1, 2 do
+		local angle = turn + i * 2.4
+		part({
+			Name = "Leaves",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(7.5, 7.5, 7.5) * scale,
+			Color = green:Lerp(Color3.new(0, 0, 0), 0.08 * i),
+			Material = Enum.Material.LeafyGrass,
+			CanCollide = false,
+			CFrame = CFrame.new(position + Vector3.new(math.cos(angle) * 4.5, 10 + i, math.sin(angle) * 4.5) * scale),
+		})
+	end
+end
+
+-- Nadelbaum aus vier flachen Scheiben
+local function pine(position: Vector3, scale: number)
+	part({
+		Name = "Trunk",
+		Size = Vector3.new(1.6, 6, 1.6) * scale,
+		Color = Color3.fromRGB(95, 65, 45),
+		Material = Enum.Material.Wood,
+		CFrame = CFrame.new(position + Vector3.new(0, 3 * scale, 0)),
+	})
+	for i, width in { 11, 8.5, 6, 3.2 } do
+		part({
+			Name = "Needles",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(3.4, width, width) * scale,
+			Color = Color3.fromRGB(45, 110 + i * 8, 70),
+			Material = Enum.Material.LeafyGrass,
+			CanCollide = false,
+			CFrame = CFrame.new(position + Vector3.new(0, (3 + i * 3) * scale, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		})
+	end
+end
+
+-- Laterne mit warmem Licht
+local function lantern(position: Vector3, height: number)
+	part({ Name = "LampPost", Size = Vector3.new(0.6, height, 0.6), CFrame = CFrame.new(position + Vector3.new(0, height / 2, 0)), Color = Color3.fromRGB(70, 50, 40), Material = Enum.Material.Wood })
+	local lamp = part({ Name = "Lamp", Size = Vector3.new(1.3, 1.5, 1.3), CFrame = CFrame.new(position + Vector3.new(0, height + 0.75, 0)), Color = Color3.fromRGB(255, 205, 120), Material = Enum.Material.Neon, CanCollide = false })
+	part({ Name = "LampRoof", Size = Vector3.new(1.9, 0.4, 1.9), CFrame = CFrame.new(position + Vector3.new(0, height + 1.7, 0)), Color = Color3.fromRGB(60, 45, 40), Material = Enum.Material.Wood, CanCollide = false })
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 200, 130)
+	light.Range = 16
+	light.Brightness = 0.8
+	light.Parent = lamp
+end
+
+local function bush(position: Vector3, scale: number)
+	for i, dx in { -1.6, 0, 1.6 } do
+		part({
+			Name = "Bush",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * (if i == 2 then 4.4 else 3.2) * scale,
+			Color = Color3.fromRGB(65, 140 + i * 8, 70),
+			Material = Enum.Material.LeafyGrass,
+			CanCollide = false,
+			CFrame = CFrame.new(position + Vector3.new(dx, 0.9, 0) * scale),
+		})
+	end
+end
+
+local function rock(position: Vector3, scale: number, rng: Random)
+	part({
+		Name = "Rock",
+		Size = Vector3.new(4, 2.6, 3.2) * scale,
+		Color = Color3.fromRGB(125, 125, 130),
+		Material = Enum.Material.Rock,
+		CFrame = CFrame.new(position + Vector3.new(0, 0.7 * scale, 0)) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)),
+	})
+end
+
+-- Deko zwischen den Basen, am Wasser und auf dem Spawn-Platz
+local function decorate(plazaX: number)
+	local rng = Random.new(21)
+	local petals = { Color3.fromRGB(255, 120, 160), Color3.fromRGB(255, 215, 90), Color3.fromRGB(245, 245, 255) }
+	for _, side in { -1, 1 } do
+		for _, x in { -90, 0, 90, 180 } do
+			lantern(Vector3.new(x, 0, side * 73), 8)
+			bush(Vector3.new(x - 4, 0, side * 84), 1)
+			bush(Vector3.new(x + 3, 0, side * 112), 1.2)
+			rock(Vector3.new(x + 4, 0, side * 96), 1, rng)
+			rock(Vector3.new(x - 3, 0, side * 130), 1.3, rng)
+			for _ = 1, 8 do
+				local spot = Vector3.new(x + rng:NextNumber(-7, 7), 0, side * rng:NextNumber(76, 140))
+				part({ Name = "Stem", Size = Vector3.new(0.15, 1.2, 0.15), CFrame = CFrame.new(spot + Vector3.new(0, 0.6, 0)), Color = Color3.fromRGB(70, 150, 70), CanCollide = false, CastShadow = false })
+				part({ Name = "Flower", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.7, CFrame = CFrame.new(spot + Vector3.new(0, 1.3, 0)), Color = petals[rng:NextInteger(1, #petals)], CanCollide = false, CastShadow = false })
+			end
+		end
+		-- Seerosen, weit genug weg von den Stegen
+		for _, x in { -158, -112, -70, -20, 22, 68, 112, 158 } do
+			local spot = Vector3.new(x + rng:NextNumber(-4, 4), 0.15, side * rng:NextNumber(38, 50))
+			part({ Name = "LilyPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.15, 4, 4), CFrame = CFrame.new(spot) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(70, 150, 80), Material = Enum.Material.LeafyGrass, CanCollide = false, CanQuery = false, CanTouch = false })
+		end
+	end
+	-- Kisten und Laternen am Spawn
+	for _, z in { -32, 32 } do
+		lantern(Vector3.new(plazaX + 32, 0.5, z), 9)
+		lantern(Vector3.new(plazaX - 4, 0.5, z), 9) -- nicht vor den Ranglisten
+	end
+	for i, spot in { Vector3.new(27, 2, -30), Vector3.new(27, 2, 30), Vector3.new(27, 5, 30) } do
+		part({ Name = "Crate", Size = Vector3.new(3, 3, 3), CFrame = CFrame.new(Vector3.new(plazaX, 0, 0) + spot) * CFrame.Angles(0, i * 0.4, 0), Color = Color3.fromRGB(170, 120, 70), Material = Enum.Material.WoodPlanks })
+	end
 end
 
 local function buildPlot(index: number, cx: number, side: number): PlotInfo
@@ -165,21 +280,29 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 	end
 
 	local hue = (index - 1) / Config.PlotCount
-	local floorColor = Color3.fromHSV(hue, 0.18, 0.95)
-	local accent = Color3.fromHSV(hue, 0.65, 1)
+	local accent = Color3.fromHSV(hue, 0.6, 0.95)
+	local floorColor = Color3.fromRGB(200, 160, 115):Lerp(accent, 0.15)
 
 	part({ Name = "Floor", Parent = model, Size = Vector3.new(PLOT_W, 1, PLOT_D), CFrame = CFrame.new(cx, 0, centerZ), Color = floorColor, Material = Enum.Material.WoodPlanks })
 
-	local wall = Color3.fromRGB(240, 240, 245)
-	part({ Name = "WallBack", Parent = model, Size = Vector3.new(PLOT_W, WALL_H, 2), CFrame = CFrame.new(cx, WALL_H / 2, backZ), Color = wall })
-	part({ Name = "WallL", Parent = model, Size = Vector3.new(2, WALL_H, PLOT_D), CFrame = CFrame.new(cx - PLOT_W / 2, WALL_H / 2, centerZ), Color = wall })
-	part({ Name = "WallR", Parent = model, Size = Vector3.new(2, WALL_H, PLOT_D), CFrame = CFrame.new(cx + PLOT_W / 2, WALL_H / 2, centerZ), Color = wall })
+	local wall = Color3.fromRGB(235, 222, 198)
+	part({ Name = "WallBack", Parent = model, Size = Vector3.new(PLOT_W, WALL_H, 2), CFrame = CFrame.new(cx, WALL_H / 2, backZ), Color = wall, Material = Enum.Material.Plaster })
+	part({ Name = "WallL", Parent = model, Size = Vector3.new(2, WALL_H, PLOT_D), CFrame = CFrame.new(cx - PLOT_W / 2, WALL_H / 2, centerZ), Color = wall, Material = Enum.Material.Plaster })
+	part({ Name = "WallR", Parent = model, Size = Vector3.new(2, WALL_H, PLOT_D), CFrame = CFrame.new(cx + PLOT_W / 2, WALL_H / 2, centerZ), Color = wall, Material = Enum.Material.Plaster })
 	local seg = (PLOT_W - ENTRANCE_W) / 2
 	for _, dir in { -1, 1 } do
-		part({ Name = "WallFront", Parent = model, Size = Vector3.new(seg, WALL_H, 2), CFrame = CFrame.new(cx + dir * (ENTRANCE_W / 2 + seg / 2), WALL_H / 2, frontZ), Color = wall })
+		part({ Name = "WallFront", Parent = model, Size = Vector3.new(seg, WALL_H, 2), CFrame = CFrame.new(cx + dir * (ENTRANCE_W / 2 + seg / 2), WALL_H / 2, frontZ), Color = wall, Material = Enum.Material.Plaster })
+		part({ Name = "BrickBase", Parent = model, Size = Vector3.new(seg, 2.2, 2.5), CFrame = CFrame.new(cx + dir * (ENTRANCE_W / 2 + seg / 2), 1.1, frontZ), Color = Color3.fromRGB(165, 95, 75), Material = Enum.Material.Brick })
+		-- Seitenwand: Ziegelsockel und farbige Kante
+		part({ Name = "BrickBase", Parent = model, Size = Vector3.new(2.5, 2.2, PLOT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, 1.1, centerZ), Color = Color3.fromRGB(165, 95, 75), Material = Enum.Material.Brick })
+		part({ Name = "Trim", Parent = model, Size = Vector3.new(2.4, 0.6, PLOT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, WALL_H + 0.25, centerZ), Color = accent, Material = Enum.Material.SmoothPlastic })
+		-- Holzpfosten an Eingang und Ecken
+		for _, post in { { dir * (ENTRANCE_W / 2 + 1), frontZ }, { dir * PLOT_W / 2, frontZ }, { dir * PLOT_W / 2, backZ } } do
+			part({ Name = "CornerPost", Parent = model, Size = Vector3.new(2.8, WALL_H + 1.5, 2.8), CFrame = CFrame.new(cx + post[1], (WALL_H + 1.5) / 2, post[2]), Color = WOOD:Lerp(Color3.new(0, 0, 0), 0.25), Material = Enum.Material.Wood })
+		end
 	end
 	for _, z in { frontZ, backZ } do
-		part({ Name = "Trim", Parent = model, Size = Vector3.new(PLOT_W + 2, 0.6, 2.4), CFrame = CFrame.new(cx, WALL_H + 0.3, z), Color = accent, Material = Enum.Material.Neon })
+		part({ Name = "Trim", Parent = model, Size = Vector3.new(PLOT_W + 2, 0.6, 2.4), CFrame = CFrame.new(cx, WALL_H + 0.3, z), Color = accent, Material = Enum.Material.SmoothPlastic })
 	end
 
 	local barrier = part({
@@ -208,15 +331,15 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 				Parent = model,
 				Size = Vector3.new(10, 1, 10),
 				CFrame = CFrame.new(world(lx, 1, lz)),
-				Color = accent:Lerp(Color3.new(1, 1, 1), 0.5),
-				Material = Enum.Material.SmoothPlastic,
+				Color = Color3.fromRGB(225, 205, 160),
+				Material = Enum.Material.Sand,
 			})
 			pad:SetAttribute("TankIndex", n)
 			-- Glaswand + Wasser
 			part({ Name = "Glass", Parent = pad, Size = Vector3.new(10, 8, 10), CFrame = pad.CFrame * CFrame.new(0, 4.5, 0), Color = Color3.fromRGB(200, 240, 255), Material = Enum.Material.Glass, Transparency = 0.8, CanCollide = false, CanQuery = false, CanTouch = false })
 			part({ Name = "Water", Parent = pad, Size = Vector3.new(9.4, 6.5, 9.4), CFrame = pad.CFrame * CFrame.new(0, 3.8, 0), Color = Color3.fromRGB(60, 170, 230), Material = Enum.Material.SmoothPlastic, Transparency = 0.7, CanCollide = false, CanQuery = false, CanTouch = false })
 			table.insert(pads, pad)
-			table.insert(padLabels, billboard(pad, "", UDim2.fromScale(8, 3.5), Vector3.new(0, 7, 0), Color3.new(1, 1, 1), 70))
+			table.insert(padLabels, billboard(pad, "", UDim2.fromScale(6, 2.4), Vector3.new(0, 6.5, 0), Color3.new(1, 1, 1), 45))
 		end
 	end
 
@@ -243,6 +366,8 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 		part({ Name = "Post", Size = Vector3.new(1, 6, 1), CFrame = CFrame.new(cx + dx, -1.5, side * 31), Color = WOOD:Lerp(Color3.new(0, 0, 0), 0.3), Material = Enum.Material.Wood })
 	end
 
+	lantern(Vector3.new(cx + 3.5, 0.5, side * 33), 6)
+
 	return {
 		Index = index,
 		Model = model,
@@ -264,9 +389,12 @@ end
 
 local function stand(name: string, title: string, position: Vector3, color: Color3, uiKey: string, promptText: string)
 	local base = part({ Name = name, Size = Vector3.new(12, 4, 6), CFrame = CFrame.new(position + Vector3.new(0, 2, 0)), Color = WOOD, Material = Enum.Material.WoodPlanks })
-	part({ Name = "Roof", Size = Vector3.new(14, 1, 8), CFrame = CFrame.new(position + Vector3.new(0, 10, 0)), Color = color, Material = Enum.Material.SmoothPlastic })
+	-- gestreifte Markise
+	for i = 1, 7 do
+		part({ Name = "Roof", Size = Vector3.new(2, 0.8, 8), CFrame = CFrame.new(position + Vector3.new(-8 + i * 2, 10, 0)), Color = if i % 2 == 1 then color else Color3.fromRGB(245, 240, 230), Material = Enum.Material.Fabric })
+	end
 	for _, dx in { -6, 6 } do
-		part({ Name = "Pole", Size = Vector3.new(0.8, 6, 0.8), CFrame = CFrame.new(position + Vector3.new(dx, 7, 0)), Color = WOOD })
+		part({ Name = "Pole", Size = Vector3.new(0.8, 6, 0.8), CFrame = CFrame.new(position + Vector3.new(dx, 7, 0)), Color = WOOD, Material = Enum.Material.Wood })
 	end
 	billboard(base, title, UDim2.fromScale(18, 4), Vector3.new(0, 11, 0), color)
 	local prompt = Instance.new("ProximityPrompt")
@@ -296,7 +424,7 @@ function MapBuilder.Build(): MapInfo
 	setupTerrain()
 
 	-- Wiese rund um den See (Loch in der Mitte)
-	local grass = Color3.fromRGB(105, 195, 90)
+	local grass = Color3.fromRGB(95, 165, 80)
 	part({ Name = "GroundN", Size = Vector3.new(760, 4, 220), CFrame = CFrame.new(-40, -2, LAKE_Z + 110), Color = grass, Material = Enum.Material.Grass })
 	part({ Name = "GroundS", Size = Vector3.new(760, 4, 220), CFrame = CFrame.new(-40, -2, -LAKE_Z - 110), Color = grass, Material = Enum.Material.Grass })
 	part({ Name = "GroundW", Size = Vector3.new(240, 4, LAKE_Z * 2), CFrame = CFrame.new(-LAKE_X - 120, -2, 0), Color = grass, Material = Enum.Material.Grass })
@@ -383,8 +511,15 @@ function MapBuilder.Build(): MapInfo
 	for _ = 1, 45 do
 		local x = rng:NextNumber(-380, 300)
 		local zSide = if rng:NextNumber() < 0.5 then -1 else 1
-		tree(Vector3.new(x, 0, zSide * rng:NextNumber(165, 250)), rng:NextNumber(0.8, 1.5), rng)
+		local spot = Vector3.new(x, 0, zSide * rng:NextNumber(165, 250))
+		local scale = rng:NextNumber(0.8, 1.5)
+		if rng:NextNumber() < 0.35 then
+			pine(spot, scale)
+		else
+			tree(spot, scale, rng)
+		end
 	end
+	decorate(plazaX)
 
 	return { Plots = plots, Leaderboards = boards }
 end

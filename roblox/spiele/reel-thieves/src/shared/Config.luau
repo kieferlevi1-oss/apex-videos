@@ -9,7 +9,7 @@ local Config = {}
 
 Config.GameName = "Reel Thieves"
 Config.DataStoreName = "ReelThieves_v1"
-Config.Version = "1.0.0"
+Config.Version = "1.1.0"
 
 ------------------------------------------------------------------------
 -- Wirtschaft
@@ -285,7 +285,7 @@ end
 
 Config.Tutorial = {
 	"Welcome to REEL THIEVES! 🎣",
-	"Equip your rod, walk onto a dock and hold click to cast.",
+	"Walk onto a dock. HOLD click (or Q) and let go to cast!",
 	"When a fish bites, hold to keep the green bar on the fish!",
 	"Put fish in your aquarium (🎒 Bag) – they earn cash every second.",
 	"Step on the GREEN pad at your base to collect cash.",
