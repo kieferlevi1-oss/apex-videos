@@ -1,0 +1,178 @@
+--!strict
+-- Reine Spiel-Logik ohne Roblox-Instanzen (darum auch außerhalb von Roblox testbar).
+
+local Config = require(script.Parent.Config)
+
+local FishLogic = {}
+
+export type Item = {
+	Uid: string,
+	Id: string,
+	W: number, -- Gewicht in kg
+	M: string, -- Mutation oder ""
+	Fav: boolean?,
+}
+
+export type RollContext = {
+	Zone: string,
+	Luck: number,
+	EventMutation: string?,
+	EventMutationChance: number?,
+	ForcedOdds: { { Rarity: string, Chance: number } }?,
+}
+
+type Rng = () -> number
+
+-- Wert eines gefangenen Fisches
+function FishLogic.Value(item: Item): number
+	local def = Config.FishById[item.Id]
+	if not def then
+		return 0
+	end
+	local avg = (def.MinW + def.MaxW) / 2
+	local sizeFactor = math.clamp(item.W / avg, 0.5, 2.5)
+	local mult = 1
+	if item.M ~= "" then
+		local m = Config.MutationById[item.M]
+		if m then
+			mult = m.Mult
+		end
+	end
+	return math.floor(def.Value * sizeFactor * mult + 0.5)
+end
+
+function FishLogic.Income(item: Item): number
+	return FishLogic.Value(item) * Config.IncomeRate
+end
+
+-- Gewichtete Seltenheits-Tabelle für eine Zone und ein Glück
+function FishLogic.RarityWeights(zoneId: string, luck: number): { { Rarity: string, Weight: number } }
+	local available: { [string]: boolean } = {}
+	for _, f in Config.Fish do
+		if table.find(f.Zones, zoneId) then
+			available[f.Rarity] = true
+		end
+	end
+	local out = {}
+	for _, r in Config.Rarities do
+		if available[r.Id] then
+			local w = r.Weight * (math.max(luck, 0.01) ^ r.LuckPower)
+			table.insert(out, { Rarity = r.Id, Weight = w })
+		end
+	end
+	return out
+end
+
+function FishLogic.RarityChances(zoneId: string, luck: number): { { Rarity: string, Chance: number } }
+	local weights = FishLogic.RarityWeights(zoneId, luck)
+	local total = 0
+	for _, e in weights do
+		total += e.Weight
+	end
+	local out = {}
+	for _, e in weights do
+		table.insert(out, { Rarity = e.Rarity, Chance = e.Weight / total })
+	end
+	return out
+end
+
+local function pickWeighted(entries: { { Rarity: string, Weight: number } }, rng: Rng): string
+	local total = 0
+	for _, e in entries do
+		total += e.Weight
+	end
+	local roll = rng() * total
+	for _, e in entries do
+		roll -= e.Weight
+		if roll <= 0 then
+			return e.Rarity
+		end
+	end
+	return entries[#entries].Rarity
+end
+
+local function fishOfRarity(rarity: string, zoneId: string?): { Config.FishDef }
+	local list = {}
+	for _, f in Config.Fish do
+		if f.Rarity == rarity and (zoneId == nil or table.find(f.Zones, zoneId)) then
+			table.insert(list, f)
+		end
+	end
+	return list
+end
+
+-- Würfelt einen Fang. Gibt Fisch-Id, Gewicht und Mutation zurück.
+function FishLogic.Roll(ctx: RollContext, rng: Rng): (string, number, string)
+	local rarity: string
+	local pool: { Config.FishDef }
+	if ctx.ForcedOdds then
+		local entries = {}
+		for _, o in ctx.ForcedOdds do
+			table.insert(entries, { Rarity = o.Rarity, Weight = o.Chance })
+		end
+		rarity = pickWeighted(entries, rng)
+		-- Mystery Bait darf jeden Fisch dieser Seltenheit geben, egal welche Zone
+		pool = fishOfRarity(rarity, nil)
+	else
+		rarity = pickWeighted(FishLogic.RarityWeights(ctx.Zone, ctx.Luck), rng)
+		pool = fishOfRarity(rarity, ctx.Zone)
+	end
+	if #pool == 0 then
+		pool = fishOfRarity("Common", nil)
+	end
+	local def = pool[math.clamp(math.floor(rng() * #pool) + 1, 1, #pool)]
+
+	-- Gewicht: meistens klein, selten riesig (rng^2 verschiebt nach unten)
+	local t = rng() ^ 2
+	local weight = def.MinW + (def.MaxW - def.MinW) * t
+	weight = math.floor(weight * 10 + 0.5) / 10
+
+	-- Mutation: Event-Mutation zuerst, dann die normalen von selten zu häufig
+	local mutation = ""
+	if ctx.EventMutation and ctx.EventMutationChance and rng() < ctx.EventMutationChance then
+		mutation = ctx.EventMutation
+	else
+		for i = #Config.Mutations, 1, -1 do
+			local m = Config.Mutations[i]
+			local chance = m.Chance
+			if ctx.EventMutation == m.Id then
+				chance = 0 -- schon oben gewürfelt
+			end
+			if chance > 0 and rng() < chance then
+				mutation = m.Id
+				break
+			end
+		end
+	end
+	return def.Id, weight, mutation
+end
+
+-- Bisschen Schwierigkeit fürs Minispiel
+function FishLogic.Difficulty(fishId: string): number
+	local def = Config.FishById[fishId]
+	if not def then
+		return 1
+	end
+	return Config.RarityById[def.Rarity].Difficulty
+end
+
+function FishLogic.RebirthCost(rebirths: number): number
+	return Config.Rebirth.BaseCost * (Config.Rebirth.Growth ^ rebirths)
+end
+
+function FishLogic.TankSlots(rebirths: number, hasBigAquarium: boolean): number
+	local extra = math.min(rebirths * Config.Rebirth.ExtraTankPerRebirth, Config.Rebirth.MaxExtraTanks)
+	local slots = Config.BaseTanks + extra + (if hasBigAquarium then 5 else 0)
+	return math.min(slots, Config.MaxTanks)
+end
+
+function FishLogic.DisplayName(item: Item): string
+	local def = Config.FishById[item.Id]
+	local name = if def then def.Name else item.Id
+	if item.M ~= "" then
+		return item.M .. " " .. name
+	end
+	return name
+end
+
+return FishLogic

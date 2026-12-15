@@ -1,0 +1,4947 @@
+<roblox version="4">
+  <Item class="Lighting" referent="0">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <Color3 name="Ambient">
+        <R>0.35</R>
+        <G>0.35</G>
+        <B>0.4</B>
+      </Color3>
+      <float name="Brightness">2.5</float>
+      <float name="ClockTime">14.5</float>
+      <bool name="GlobalShadows">true</bool>
+      <Color3 name="OutdoorAmbient">
+        <R>0.55</R>
+        <G>0.55</G>
+        <B>0.6</B>
+      </Color3>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="1">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="2">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="3">
+        <Properties>
+          <string name="Name">Config</string>
+          <string name="Source"><![CDATA[--!strict
+-- REEL THIEVES – zentrale Einstellungen.
+-- Balancing, Fische, Ruten, Codes und Robux-Angebote stehen alle hier.
+-- Robux-IDs stehen getrennt in ProductIds.luau (wird vom Veröffentlichungs-Skript geschrieben).
+
+local ProductIds = require(script.Parent.ProductIds)
+
+local Config = {}
+
+Config.GameName = "Reel Thieves"
+Config.DataStoreName = "ReelThieves_v1"
+Config.Version = "1.0.0"
+
+------------------------------------------------------------------------
+-- Wirtschaft
+------------------------------------------------------------------------
+Config.StartCash = 100
+Config.IncomeRate = 0.05 -- Fisch im Aquarium bringt pro Sekunde 5 % seines Werts
+Config.BaseTanks = 10
+Config.MaxTanks = 25 -- 10 Basis + bis zu 10 durch Rebirths + 5 durch Gamepass
+Config.BagSize = 60
+Config.PlotCount = 8 -- Servergröße in Roblox auf 8 stellen
+Config.IndexBonusPerFish = 0.02 -- +2 % Einkommen pro entdeckter Fischart
+Config.OfflineEarnings = { Rate = 0.5, MaxHours = 6 }
+
+Config.Rebirth = {
+	BaseCost = 100000,
+	Growth = 5,
+	CashBonus = 0.5, -- +50 % Einkommen pro Rebirth
+	ExtraTankPerRebirth = 1,
+	MaxExtraTanks = 10,
+}
+
+------------------------------------------------------------------------
+-- Klauen und Schutz (wie bei Basis-Klau-Spielen)
+------------------------------------------------------------------------
+Config.Steal = {
+	HoldTime = 1.5,
+	CarryWalkSpeed = 11,
+	Timeout = 45,
+	CatchDistance = 8,
+	LockDuration = 60,
+	LockCooldown = 30, -- nach Ablauf kurz verwundbar
+}
+
+------------------------------------------------------------------------
+-- Angeln
+------------------------------------------------------------------------
+Config.Fishing = {
+	MinBite = 2.5, -- Sekunden bis zum Biss (geteilt durch Ruten-Tempo)
+	MaxBite = 7,
+	CastDistanceMin = 10,
+	CastDistanceMax = 34,
+	WaterLevel = 0,
+	ProgressStart = 0.3,
+	ProgressGain = 0.38, -- pro Sekunde, wenn der Fisch im Balken ist
+	ProgressLoss = 0.26,
+}
+
+export type Rarity = { Id: string, Weight: number, Color: Color3, LuckPower: number, Difficulty: number }
+
+-- LuckPower: wie stark Glück diese Seltenheit anhebt (0 = gar nicht)
+Config.Rarities = {
+	{ Id = "Common", Weight = 55, Color = Color3.fromRGB(205, 205, 205), LuckPower = 0, Difficulty = 0.9 },
+	{ Id = "Uncommon", Weight = 25, Color = Color3.fromRGB(90, 220, 110), LuckPower = 0.3, Difficulty = 1.0 },
+	{ Id = "Rare", Weight = 12, Color = Color3.fromRGB(70, 150, 255), LuckPower = 1, Difficulty = 1.2 },
+	{ Id = "Epic", Weight = 5.5, Color = Color3.fromRGB(180, 90, 255), LuckPower = 1, Difficulty = 1.4 },
+	{ Id = "Legendary", Weight = 2, Color = Color3.fromRGB(255, 190, 40), LuckPower = 1.1, Difficulty = 1.65 },
+	{ Id = "Mythic", Weight = 0.45, Color = Color3.fromRGB(255, 60, 120), LuckPower = 1.2, Difficulty = 1.9 },
+	{ Id = "Secret", Weight = 0.05, Color = Color3.fromRGB(20, 255, 230), LuckPower = 1.3, Difficulty = 2.2 },
+} :: { Rarity }
+
+export type Zone = { Id: string, Name: string, Luck: number, Rebirths: number }
+
+Config.Zones = {
+	Shore = { Id = "Shore", Name = "Shore", Luck = 1, Rebirths = 0 },
+	Deep = { Id = "Deep", Name = "Deep Pier", Luck = 1.6, Rebirths = 1 },
+	Abyss = { Id = "Abyss", Name = "Abyss Platform", Luck = 2.5, Rebirths = 3 },
+} :: { [string]: Zone }
+
+export type FishDef = {
+	Id: string,
+	Name: string,
+	Rarity: string,
+	Value: number, -- Verkaufswert bei Durchschnittsgewicht
+	MinW: number,
+	MaxW: number,
+	Color: Color3,
+	Accent: Color3,
+	Size: number,
+	Zones: { string },
+}
+
+local ALL = { "Shore", "Deep", "Abyss" }
+local DEEP = { "Deep", "Abyss" }
+local ABYSS = { "Abyss" }
+
+Config.Fish = {
+	-- Common
+	{ Id = "puddle_perch", Name = "Puddle Perch", Rarity = "Common", Value = 10, MinW = 0.3, MaxW = 1.5, Color = Color3.fromRGB(150, 190, 120), Accent = Color3.fromRGB(90, 130, 70), Size = 1, Zones = ALL },
+	{ Id = "sockfish", Name = "Sockfish", Rarity = "Common", Value = 14, MinW = 0.4, MaxW = 2, Color = Color3.fromRGB(230, 230, 240), Accent = Color3.fromRGB(220, 60, 60), Size = 1, Zones = ALL },
+	{ Id = "bubble_minnow", Name = "Bubble Minnow", Rarity = "Common", Value = 18, MinW = 0.2, MaxW = 1, Color = Color3.fromRGB(150, 220, 255), Accent = Color3.fromRGB(255, 255, 255), Size = 0.8, Zones = ALL },
+	-- Uncommon
+	{ Id = "banana_bass", Name = "Banana Bass", Rarity = "Uncommon", Value = 60, MinW = 1, MaxW = 4, Color = Color3.fromRGB(255, 225, 70), Accent = Color3.fromRGB(120, 90, 30), Size = 1.2, Zones = ALL },
+	{ Id = "grumpy_carp", Name = "Grumpy Carp", Rarity = "Uncommon", Value = 85, MinW = 2, MaxW = 6, Color = Color3.fromRGB(200, 120, 60), Accent = Color3.fromRGB(110, 60, 30), Size = 1.3, Zones = ALL },
+	{ Id = "disco_guppy", Name = "Disco Guppy", Rarity = "Uncommon", Value = 110, MinW = 0.3, MaxW = 1.2, Color = Color3.fromRGB(255, 100, 220), Accent = Color3.fromRGB(100, 240, 255), Size = 0.9, Zones = ALL },
+	-- Rare
+	{ Id = "toaster_trout", Name = "Toaster Trout", Rarity = "Rare", Value = 400, MinW = 2, MaxW = 7, Color = Color3.fromRGB(190, 190, 200), Accent = Color3.fromRGB(255, 140, 40), Size = 1.4, Zones = ALL },
+	{ Id = "jelly_pike", Name = "Jelly Pike", Rarity = "Rare", Value = 550, MinW = 3, MaxW = 9, Color = Color3.fromRGB(255, 120, 160), Accent = Color3.fromRGB(255, 220, 230), Size = 1.5, Zones = ALL },
+	{ Id = "neon_eel", Name = "Neon Eel", Rarity = "Rare", Value = 750, MinW = 1, MaxW = 5, Color = Color3.fromRGB(60, 255, 140), Accent = Color3.fromRGB(20, 80, 50), Size = 1.6, Zones = ALL },
+	-- Epic
+	{ Id = "captain_cod", Name = "Captain Cod", Rarity = "Epic", Value = 2500, MinW = 5, MaxW = 15, Color = Color3.fromRGB(70, 90, 160), Accent = Color3.fromRGB(240, 240, 240), Size = 1.8, Zones = ALL },
+	{ Id = "frost_fang", Name = "Frost Fang", Rarity = "Epic", Value = 3500, MinW = 4, MaxW = 12, Color = Color3.fromRGB(180, 235, 255), Accent = Color3.fromRGB(60, 120, 200), Size = 1.8, Zones = DEEP },
+	{ Id = "lava_koi", Name = "Lava Koi", Rarity = "Epic", Value = 5000, MinW = 3, MaxW = 10, Color = Color3.fromRGB(255, 90, 30), Accent = Color3.fromRGB(255, 220, 60), Size = 1.7, Zones = DEEP },
+	-- Legendary
+	{ Id = "golden_gulper", Name = "Golden Gulper", Rarity = "Legendary", Value = 20000, MinW = 10, MaxW = 30, Color = Color3.fromRGB(255, 200, 50), Accent = Color3.fromRGB(255, 250, 200), Size = 2.2, Zones = ALL },
+	{ Id = "thunder_tuna", Name = "Thunder Tuna", Rarity = "Legendary", Value = 32000, MinW = 20, MaxW = 60, Color = Color3.fromRGB(70, 70, 200), Accent = Color3.fromRGB(255, 255, 90), Size = 2.4, Zones = DEEP },
+	{ Id = "moon_ray", Name = "Moon Ray", Rarity = "Legendary", Value = 45000, MinW = 15, MaxW = 40, Color = Color3.fromRGB(200, 200, 255), Accent = Color3.fromRGB(110, 110, 180), Size = 2.4, Zones = DEEP },
+	-- Mythic
+	{ Id = "kraken_jr", Name = "Kraken Jr.", Rarity = "Mythic", Value = 200000, MinW = 40, MaxW = 120, Color = Color3.fromRGB(160, 40, 90), Accent = Color3.fromRGB(255, 170, 200), Size = 2.8, Zones = DEEP },
+	{ Id = "crystal_leviathan", Name = "Crystal Leviathan", Rarity = "Mythic", Value = 350000, MinW = 60, MaxW = 200, Color = Color3.fromRGB(150, 255, 255), Accent = Color3.fromRGB(80, 160, 255), Size = 3, Zones = DEEP },
+	-- Secret
+	{ Id = "void_whale", Name = "Void Whale", Rarity = "Secret", Value = 2500000, MinW = 500, MaxW = 2000, Color = Color3.fromRGB(25, 10, 45), Accent = Color3.fromRGB(170, 80, 255), Size = 3.6, Zones = ABYSS },
+	{ Id = "shark_king", Name = "Ancient Shark King", Rarity = "Secret", Value = 4000000, MinW = 300, MaxW = 1200, Color = Color3.fromRGB(90, 100, 110), Accent = Color3.fromRGB(255, 215, 0), Size = 3.6, Zones = ABYSS },
+} :: { FishDef }
+
+export type Mutation = { Id: string, Mult: number, Chance: number, Color: Color3?, Material: Enum.Material? }
+
+-- Chance pro Fang. Events können Chancen erhöhen.
+Config.Mutations = {
+	{ Id = "Golden", Mult = 2, Chance = 0.06, Color = Color3.fromRGB(255, 205, 60), Material = Enum.Material.Foil },
+	{ Id = "Diamond", Mult = 3, Chance = 0.025, Color = Color3.fromRGB(190, 240, 255), Material = Enum.Material.Glass },
+	{ Id = "Tidal", Mult = 4, Chance = 0, Color = Color3.fromRGB(40, 220, 255), Material = Enum.Material.Neon },
+	{ Id = "Rainbow", Mult = 5, Chance = 0.006, Color = nil, Material = Enum.Material.Neon },
+} :: { Mutation }
+
+------------------------------------------------------------------------
+-- Ruten
+------------------------------------------------------------------------
+export type Rod = {
+	Id: string,
+	Name: string,
+	Price: number?, -- nil = nicht im Cash-Shop
+	Luck: number,
+	Speed: number,
+	Control: number, -- Breite des Fangbalkens (0..1)
+	Color: Color3,
+	Source: string, -- "Shop", "Code", "Referral", "GamePass"
+}
+
+Config.Rods = {
+	{ Id = "twig", Name = "Twig Rod", Price = 0, Luck = 1, Speed = 1, Control = 0.22, Color = Color3.fromRGB(140, 100, 60), Source = "Shop" },
+	{ Id = "bamboo", Name = "Bamboo Rod", Price = 750, Luck = 1.2, Speed = 1.1, Control = 0.25, Color = Color3.fromRGB(170, 200, 90), Source = "Shop" },
+	{ Id = "carbon", Name = "Carbon Rod", Price = 7500, Luck = 1.5, Speed = 1.25, Control = 0.27, Color = Color3.fromRGB(40, 40, 45), Source = "Shop" },
+	{ Id = "steel", Name = "Steel Rod", Price = 60000, Luck = 2, Speed = 1.4, Control = 0.29, Color = Color3.fromRGB(170, 175, 185), Source = "Shop" },
+	{ Id = "golden", Name = "Golden Rod", Price = 450000, Luck = 3, Speed = 1.6, Control = 0.31, Color = Color3.fromRGB(255, 200, 50), Source = "Shop" },
+	{ Id = "crystal", Name = "Crystal Rod", Price = 3500000, Luck = 4.5, Speed = 1.8, Control = 0.33, Color = Color3.fromRGB(150, 230, 255), Source = "Shop" },
+	{ Id = "cosmic", Name = "Cosmic Rod", Price = 30000000, Luck = 7, Speed = 2.1, Control = 0.36, Color = Color3.fromRGB(120, 60, 220), Source = "Shop" },
+	-- Spezial-Ruten
+	{ Id = "tiktok", Name = "TikTok Rod", Price = nil, Luck = 1.8, Speed = 1.5, Control = 0.31, Color = Color3.fromRGB(255, 40, 90), Source = "Code" },
+	{ Id = "friend", Name = "Friendship Rod", Price = nil, Luck = 2.2, Speed = 1.5, Control = 0.32, Color = Color3.fromRGB(255, 160, 210), Source = "Referral" },
+	{ Id = "mythic", Name = "Mythic Rod", Price = nil, Luck = 5, Speed = 2, Control = 0.35, Color = Color3.fromRGB(255, 60, 120), Source = "GamePass" },
+} :: { Rod }
+
+------------------------------------------------------------------------
+-- Events (laufen automatisch)
+------------------------------------------------------------------------
+Config.Events = {
+	Interval = 900, -- alle 15 Minuten
+	Duration = 300, -- 5 Minuten
+	List = {
+		{ Id = "LuckyTide", Name = "LUCKY TIDE", Luck = 2, Mutation = "Tidal", MutationChance = 0.05, Color = Color3.fromRGB(40, 220, 255) },
+		{ Id = "GoldenHour", Name = "GOLDEN HOUR", Luck = 1.25, Mutation = "Golden", MutationChance = 0.25, Color = Color3.fromRGB(255, 205, 60) },
+	},
+}
+
+------------------------------------------------------------------------
+-- Belohnungen
+------------------------------------------------------------------------
+-- Codes: Großschreibung egal. Reward-Felder: Cash, Rod, LuckMinutes, MysteryBait. Expires = os.time() oder nil.
+Config.Codes = {
+	TIKTOK = { Rod = "tiktok", Cash = 1000 },
+	RELEASE = { Cash = 2500, LuckMinutes = 15 },
+	REELTHIEVES = { MysteryBait = 1 },
+} :: { [string]: { Cash: number?, Rod: string?, LuckMinutes: number?, MysteryBait: number?, Expires: number? } }
+
+-- Tägliche Belohnung, Tag 1 bis 7, danach wieder von vorn
+Config.DailyRewards = {
+	{ Cash = 500 },
+	{ Cash = 1500 },
+	{ LuckMinutes = 15 },
+	{ Cash = 5000 },
+	{ MysteryBait = 1 },
+	{ Cash = 15000 },
+	{ MysteryBait = 2, LuckMinutes = 30 },
+}
+
+-- Spielzeit-Geschenke pro Sitzung (Minuten)
+Config.PlaytimeRewards = {
+	{ Minutes = 5, Cash = 500 },
+	{ Minutes = 15, LuckMinutes = 10 },
+	{ Minutes = 30, Cash = 5000 },
+	{ Minutes = 60, MysteryBait = 1 },
+	{ Minutes = 120, Cash = 50000 },
+}
+
+Config.Friends = {
+	BoostPerFriend = 0.1, -- +10 % Geld pro Freund im Server
+	MaxBoost = 0.4,
+	ReferralInviteeCash = 1000, -- Neuer Spieler über Einladung
+	ReferralInviterCash = 5000, -- pro eingeladenem Freund
+	ReferralRodAt = 3, -- ab 3 Freunden gibt es die Friendship Rod
+}
+
+------------------------------------------------------------------------
+-- Robux (IDs kommen aus ProductIds.luau; 0 = noch nicht angelegt -> Knopf versteckt)
+------------------------------------------------------------------------
+export type PassDef = { Key: string, Name: string, Description: string, Price: number, Icon: string }
+export type ProductDef = { Key: string, Name: string, Description: string, Price: number, Icon: string }
+
+Config.GamePasses = {
+	{ Key = "VIP", Name = "VIP", Description = "1.5x cash, +25% luck, golden VIP tag", Price = 349, Icon = "👑" },
+	{ Key = "DoubleCash", Name = "2x Cash", Description = "Double all cash forever", Price = 299, Icon = "💰" },
+	{ Key = "AutoFish", Name = "Auto Reel", Description = "The reel minigame plays itself", Price = 249, Icon = "🤖" },
+	{ Key = "LuckyAngler", Name = "Lucky Angler", Description = "2x luck forever", Price = 399, Icon = "🍀" },
+	{ Key = "BigAquarium", Name = "Big Aquarium", Description = "+5 aquarium slots", Price = 199, Icon = "🐠" },
+	{ Key = "MythicRod", Name = "Mythic Rod", Description = "Exclusive rod: 5x luck, 2x speed", Price = 499, Icon = "🎣" },
+} :: { PassDef }
+
+Config.DevProducts = {
+	{ Key = "CashSmall", Name = "Cash Pack S", Description = "15 min of income (min $2.5K)", Price = 49, Icon = "💵" },
+	{ Key = "CashMedium", Name = "Cash Pack M", Description = "1 hour of income (min $15K)", Price = 199, Icon = "💵" },
+	{ Key = "CashLarge", Name = "Cash Pack L", Description = "5 hours of income (min $100K)", Price = 699, Icon = "💵" },
+	{ Key = "ServerLuck", Name = "2x Server Luck", Description = "Everyone in the server gets 2x luck for 15 min", Price = 199, Icon = "🌟" },
+	{ Key = "PersonalLuck", Name = "3x Luck Potion", Description = "3x luck for 10 min", Price = 99, Icon = "🧪" },
+	{ Key = "MysteryBait", Name = "Mystery Bait", Description = "Your next catch is Epic or better (see odds)", Price = 149, Icon = "🎁" },
+} :: { ProductDef }
+
+-- Wahrscheinlichkeiten für Mystery Bait (müssen laut Roblox-Regeln vor dem Kauf sichtbar sein)
+Config.MysteryBaitOdds = {
+	{ Rarity = "Epic", Chance = 0.70 },
+	{ Rarity = "Legendary", Chance = 0.25 },
+	{ Rarity = "Mythic", Chance = 0.045 },
+	{ Rarity = "Secret", Chance = 0.005 },
+}
+
+Config.CashPack = {
+	CashSmall = { Minutes = 15, Min = 2500 },
+	CashMedium = { Minutes = 60, Min = 15000 },
+	CashLarge = { Minutes = 300, Min = 100000 },
+}
+
+Config.Luck = {
+	VIP = 1.25,
+	LuckyAngler = 2,
+	ServerLuck = 2,
+	ServerLuckMinutes = 15,
+	PersonalPotion = 3,
+	PersonalPotionMinutes = 10,
+}
+
+Config.ProductIds = ProductIds
+
+------------------------------------------------------------------------
+-- Schnellzugriffe
+------------------------------------------------------------------------
+Config.FishById = {} :: { [string]: FishDef }
+for _, f in Config.Fish do
+	Config.FishById[f.Id] = f
+end
+Config.RarityById = {} :: { [string]: Rarity }
+Config.RarityRank = {} :: { [string]: number }
+for i, r in Config.Rarities do
+	Config.RarityById[r.Id] = r
+	Config.RarityRank[r.Id] = i
+end
+Config.RodById = {} :: { [string]: Rod }
+for _, r in Config.Rods do
+	Config.RodById[r.Id] = r
+end
+Config.MutationById = {} :: { [string]: Mutation }
+for _, m in Config.Mutations do
+	Config.MutationById[m.Id] = m
+end
+
+Config.Tutorial = {
+	"Welcome to REEL THIEVES! 🎣",
+	"Equip your rod, walk onto a dock and hold click to cast.",
+	"When a fish bites, hold to keep the green bar on the fish!",
+	"Put fish in your aquarium (🎒 Bag) – they earn cash every second.",
+	"Step on the GREEN pad at your base to collect cash.",
+	"Steal fish from other bases… and lock yours with the RED button!",
+}
+
+return Config
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="4">
+        <Properties>
+          <string name="Name">FishLogic</string>
+          <string name="Source"><![CDATA[--!strict
+-- Reine Spiel-Logik ohne Roblox-Instanzen (darum auch außerhalb von Roblox testbar).
+
+local Config = require(script.Parent.Config)
+
+local FishLogic = {}
+
+export type Item = {
+	Uid: string,
+	Id: string,
+	W: number, -- Gewicht in kg
+	M: string, -- Mutation oder ""
+	Fav: boolean?,
+}
+
+export type RollContext = {
+	Zone: string,
+	Luck: number,
+	EventMutation: string?,
+	EventMutationChance: number?,
+	ForcedOdds: { { Rarity: string, Chance: number } }?,
+}
+
+type Rng = () -> number
+
+-- Wert eines gefangenen Fisches
+function FishLogic.Value(item: Item): number
+	local def = Config.FishById[item.Id]
+	if not def then
+		return 0
+	end
+	local avg = (def.MinW + def.MaxW) / 2
+	local sizeFactor = math.clamp(item.W / avg, 0.5, 2.5)
+	local mult = 1
+	if item.M ~= "" then
+		local m = Config.MutationById[item.M]
+		if m then
+			mult = m.Mult
+		end
+	end
+	return math.floor(def.Value * sizeFactor * mult + 0.5)
+end
+
+function FishLogic.Income(item: Item): number
+	return FishLogic.Value(item) * Config.IncomeRate
+end
+
+-- Gewichtete Seltenheits-Tabelle für eine Zone und ein Glück
+function FishLogic.RarityWeights(zoneId: string, luck: number): { { Rarity: string, Weight: number } }
+	local available: { [string]: boolean } = {}
+	for _, f in Config.Fish do
+		if table.find(f.Zones, zoneId) then
+			available[f.Rarity] = true
+		end
+	end
+	local out = {}
+	for _, r in Config.Rarities do
+		if available[r.Id] then
+			local w = r.Weight * (math.max(luck, 0.01) ^ r.LuckPower)
+			table.insert(out, { Rarity = r.Id, Weight = w })
+		end
+	end
+	return out
+end
+
+function FishLogic.RarityChances(zoneId: string, luck: number): { { Rarity: string, Chance: number } }
+	local weights = FishLogic.RarityWeights(zoneId, luck)
+	local total = 0
+	for _, e in weights do
+		total += e.Weight
+	end
+	local out = {}
+	for _, e in weights do
+		table.insert(out, { Rarity = e.Rarity, Chance = e.Weight / total })
+	end
+	return out
+end
+
+local function pickWeighted(entries: { { Rarity: string, Weight: number } }, rng: Rng): string
+	local total = 0
+	for _, e in entries do
+		total += e.Weight
+	end
+	local roll = rng() * total
+	for _, e in entries do
+		roll -= e.Weight
+		if roll <= 0 then
+			return e.Rarity
+		end
+	end
+	return entries[#entries].Rarity
+end
+
+local function fishOfRarity(rarity: string, zoneId: string?): { Config.FishDef }
+	local list = {}
+	for _, f in Config.Fish do
+		if f.Rarity == rarity and (zoneId == nil or table.find(f.Zones, zoneId)) then
+			table.insert(list, f)
+		end
+	end
+	return list
+end
+
+-- Würfelt einen Fang. Gibt Fisch-Id, Gewicht und Mutation zurück.
+function FishLogic.Roll(ctx: RollContext, rng: Rng): (string, number, string)
+	local rarity: string
+	local pool: { Config.FishDef }
+	if ctx.ForcedOdds then
+		local entries = {}
+		for _, o in ctx.ForcedOdds do
+			table.insert(entries, { Rarity = o.Rarity, Weight = o.Chance })
+		end
+		rarity = pickWeighted(entries, rng)
+		-- Mystery Bait darf jeden Fisch dieser Seltenheit geben, egal welche Zone
+		pool = fishOfRarity(rarity, nil)
+	else
+		rarity = pickWeighted(FishLogic.RarityWeights(ctx.Zone, ctx.Luck), rng)
+		pool = fishOfRarity(rarity, ctx.Zone)
+	end
+	if #pool == 0 then
+		pool = fishOfRarity("Common", nil)
+	end
+	local def = pool[math.clamp(math.floor(rng() * #pool) + 1, 1, #pool)]
+
+	-- Gewicht: meistens klein, selten riesig (rng^2 verschiebt nach unten)
+	local t = rng() ^ 2
+	local weight = def.MinW + (def.MaxW - def.MinW) * t
+	weight = math.floor(weight * 10 + 0.5) / 10
+
+	-- Mutation: Event-Mutation zuerst, dann die normalen von selten zu häufig
+	local mutation = ""
+	if ctx.EventMutation and ctx.EventMutationChance and rng() < ctx.EventMutationChance then
+		mutation = ctx.EventMutation
+	else
+		for i = #Config.Mutations, 1, -1 do
+			local m = Config.Mutations[i]
+			local chance = m.Chance
+			if ctx.EventMutation == m.Id then
+				chance = 0 -- schon oben gewürfelt
+			end
+			if chance > 0 and rng() < chance then
+				mutation = m.Id
+				break
+			end
+		end
+	end
+	return def.Id, weight, mutation
+end
+
+-- Bisschen Schwierigkeit fürs Minispiel
+function FishLogic.Difficulty(fishId: string): number
+	local def = Config.FishById[fishId]
+	if not def then
+		return 1
+	end
+	return Config.RarityById[def.Rarity].Difficulty
+end
+
+function FishLogic.RebirthCost(rebirths: number): number
+	return Config.Rebirth.BaseCost * (Config.Rebirth.Growth ^ rebirths)
+end
+
+function FishLogic.TankSlots(rebirths: number, hasBigAquarium: boolean): number
+	local extra = math.min(rebirths * Config.Rebirth.ExtraTankPerRebirth, Config.Rebirth.MaxExtraTanks)
+	local slots = Config.BaseTanks + extra + (if hasBigAquarium then 5 else 0)
+	return math.min(slots, Config.MaxTanks)
+end
+
+function FishLogic.DisplayName(item: Item): string
+	local def = Config.FishById[item.Id]
+	local name = if def then def.Name else item.Id
+	if item.M ~= "" then
+		return item.M .. " " .. name
+	end
+	return name
+end
+
+return FishLogic
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="5">
+        <Properties>
+          <string name="Name">FishModel</string>
+          <string name="Source"><![CDATA[--!strict
+-- Baut Fisch-Modelle nur aus Parts. Wird vom Server (Aquarium, Klauen)
+-- und vom Client (Fang-Anzeige) benutzt. Kopf zeigt in Richtung +X.
+
+local CollectionService = game:GetService("CollectionService")
+
+local Config = require(script.Parent.Config)
+
+local FishModel = {}
+
+local function weld(root: BasePart, p: BasePart)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = root
+	w.Part1 = p
+	w.Parent = p
+end
+
+local function newPart(name: string, size: Vector3, color: Color3, material: Enum.Material): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.Material = material
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	return p
+end
+
+local function sphereMesh(p: BasePart)
+	local m = Instance.new("SpecialMesh")
+	m.MeshType = Enum.MeshType.Sphere
+	m.Parent = p
+end
+
+-- scale: 1 = normale Aquarium-Größe
+function FishModel.Build(fishId: string, mutation: string, scale: number): Model
+	local def = Config.FishById[fishId]
+	assert(def, "Unbekannter Fisch " .. tostring(fishId))
+	local s = def.Size * scale
+	local mut = if mutation ~= "" then Config.MutationById[mutation] else nil
+
+	local bodyColor = def.Color
+	local accentColor = def.Accent
+	local material = Enum.Material.SmoothPlastic
+	if mut then
+		if mut.Color then
+			bodyColor = mut.Color
+		end
+		if mut.Material then
+			material = mut.Material
+		end
+	end
+
+	local model = Instance.new("Model")
+	model.Name = def.Name
+	model:SetAttribute("FishId", fishId)
+
+	local body = newPart("Body", Vector3.new(3 * s, 1.6 * s, 1.1 * s), bodyColor, material)
+	sphereMesh(body)
+	body.Anchored = true
+	body.Parent = model
+	model.PrimaryPart = body
+	local cf = body.CFrame
+
+	-- Bauchstreifen
+	local belly = newPart("Belly", Vector3.new(2.4 * s, 0.9 * s, 1.15 * s), accentColor, material)
+	sphereMesh(belly)
+	belly.CFrame = cf * CFrame.new(0.1 * s, -0.35 * s, 0)
+	belly.Parent = model
+	weld(body, belly)
+
+	-- Schwanzflosse: gedrehter, flacher Block
+	local tail = newPart("Tail", Vector3.new(1.1 * s, 1.1 * s, 0.15 * s), accentColor, material)
+	tail.CFrame = cf * CFrame.new(-1.65 * s, 0, 0) * CFrame.Angles(0, 0, math.rad(45))
+	tail.Parent = model
+	weld(body, tail)
+
+	-- Rückenflosse
+	local fin = newPart("Fin", Vector3.new(0.8 * s, 0.8 * s, 0.12 * s), accentColor, material)
+	fin.CFrame = cf * CFrame.new(-0.1 * s, 0.75 * s, 0) * CFrame.Angles(0, 0, math.rad(45))
+	fin.Parent = model
+	weld(body, fin)
+
+	-- Augen auf beiden Seiten
+	for _, side in { -1, 1 } do
+		local eye = newPart("Eye", Vector3.new(0.35 * s, 0.35 * s, 0.35 * s), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
+		sphereMesh(eye)
+		eye.CFrame = cf * CFrame.new(0.95 * s, 0.2 * s, side * 0.45 * s)
+		eye.Parent = model
+		weld(body, eye)
+		local pupil = newPart("Pupil", Vector3.new(0.18 * s, 0.18 * s, 0.18 * s), Color3.fromRGB(15, 15, 25), Enum.Material.SmoothPlastic)
+		sphereMesh(pupil)
+		pupil.CFrame = cf * CFrame.new(1.02 * s, 0.2 * s, side * 0.58 * s)
+		pupil.Parent = model
+		weld(body, pupil)
+	end
+
+	-- Krone für Secret-Fische
+	if def.Rarity == "Secret" or def.Rarity == "Mythic" then
+		local crown = newPart("Crown", Vector3.new(0.3 * s, 0.7 * s, 0.7 * s), Color3.fromRGB(255, 210, 60), Enum.Material.Foil)
+		crown.Shape = Enum.PartType.Cylinder
+		crown.CFrame = cf * CFrame.new(0.5 * s, 0.85 * s, 0) * CFrame.Angles(0, 0, math.rad(90))
+		crown.Parent = model
+		weld(body, crown)
+	end
+
+	local rarity = Config.RarityById[def.Rarity]
+	local rank = Config.RarityRank[def.Rarity]
+	if rank >= 4 or mut then
+		local light = Instance.new("PointLight")
+		light.Color = if mut and mut.Color then mut.Color else rarity.Color
+		light.Range = 6 * s
+		light.Brightness = 1.2
+		light.Parent = body
+		local sparkles = Instance.new("ParticleEmitter")
+		sparkles.Color = ColorSequence.new(light.Color)
+		sparkles.LightEmission = 1
+		sparkles.Rate = if rank >= 6 then 14 else 5
+		sparkles.Lifetime = NumberRange.new(0.6, 1.2)
+		sparkles.Speed = NumberRange.new(1, 2.5)
+		sparkles.SpreadAngle = Vector2.new(180, 180)
+		sparkles.Size = NumberSequence.new(0.25 * s, 0)
+		sparkles.Parent = body
+	end
+
+	if mutation == "Rainbow" then
+		CollectionService:AddTag(model, "RainbowFish")
+	end
+
+	return model
+end
+
+-- Alles lose und masselos machen (zum Tragen auf dem Kopf)
+function FishModel.MakeCarryable(model: Model)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = false
+			d.Massless = true
+		end
+	end
+end
+
+return FishModel
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="6">
+        <Properties>
+          <string name="Name">Format</string>
+          <string name="Source"><![CDATA[--!strict
+-- Zahlen hübsch formatieren: 1234 -> 1.2K, 2500000 -> 2.5M
+
+local Format = {}
+
+local SUFFIXES = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
+
+function Format.Number(n: number): string
+	if n ~= n then
+		return "0"
+	end
+	local negative = n < 0
+	n = math.abs(n)
+	if n < 1000 then
+		local s = if n == math.floor(n) then tostring(math.floor(n)) else string.format("%.1f", n)
+		return (if negative then "-" else "") .. s
+	end
+	local index = 1
+	while n >= 1000 and index < #SUFFIXES do
+		n /= 1000
+		index += 1
+	end
+	local s: string
+	if n >= 100 then
+		s = string.format("%d", math.floor(n))
+	elseif n >= 10 then
+		s = string.format("%.1f", math.floor(n * 10) / 10)
+	else
+		s = string.format("%.2f", math.floor(n * 100) / 100)
+	end
+	if string.find(s, ".", 1, true) then
+		s = (string.gsub(s, "0+$", ""))
+		s = (string.gsub(s, "%.$", ""))
+	end
+	return (if negative then "-" else "") .. s .. SUFFIXES[index]
+end
+
+function Format.Cash(n: number): string
+	return "$" .. Format.Number(n)
+end
+
+function Format.Time(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	local m = math.floor(seconds / 60)
+	local s = seconds % 60
+	return string.format("%d:%02d", m, s)
+end
+
+return Format
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="7">
+        <Properties>
+          <string name="Name">ProductIds</string>
+          <string name="Source"><![CDATA[--!strict
+-- Wird von tools/roblox_cloud.py automatisch geschrieben.
+-- 0 = noch nicht angelegt (Knopf im Spiel bleibt versteckt).
+return {
+	GamePasses = {
+		VIP = 0,
+		DoubleCash = 0,
+		AutoFish = 0,
+		LuckyAngler = 0,
+		BigAquarium = 0,
+		MythicRod = 0,
+	},
+	DevProducts = {
+		CashSmall = 0,
+		CashMedium = 0,
+		CashLarge = 0,
+		ServerLuck = 0,
+		PersonalLuck = 0,
+		MysteryBait = 0,
+	},
+}
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="8">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Folder" referent="9">
+      <Properties>
+        <string name="Name">Server</string>
+      </Properties>
+      <Item class="ModuleScript" referent="10">
+        <Properties>
+          <string name="Name">BaseService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Basen: Zuteilung, Aquarien, Einkommen, Geld abholen, Abschließen und Klauen.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
+local FishModel = require(ReplicatedStorage.Shared.FishModel)
+local Data = require(script.Parent.Data)
+local State = require(script.Parent.State)
+local Remotes = require(script.Parent.Remotes)
+local MapBuilder = require(script.Parent.MapBuilder)
+
+type Item = FishLogic.Item
+
+type Plot = {
+	Info: MapBuilder.PlotInfo,
+	Owner: Player?,
+	Models: { [number]: Model },
+	LockedUntil: number,
+	CooldownUntil: number,
+	Stealing: { [number]: Player },
+	TakePrompts: { ProximityPrompt },
+	StealPrompts: { ProximityPrompt },
+}
+
+local BaseService = {}
+
+local plots: { Plot } = {}
+local carrying: { [Player]: boolean } = {}
+
+local RED = Color3.fromRGB(255, 90, 90)
+local GREEN = Color3.fromRGB(110, 255, 140)
+local GOLD = Color3.fromRGB(255, 210, 70)
+
+local function plotOf(player: Player): Plot?
+	local rt = State.Get(player)
+	if rt and rt.PlotIndex then
+		return plots[rt.PlotIndex]
+	end
+	return nil
+end
+
+local function rootOf(player: Player): BasePart?
+	local char = player.Character
+	if not char then
+		return nil
+	end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then
+		return nil
+	end
+	return char:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+local function inside(plot: Plot, pos: Vector3): boolean
+	local mn, mx = plot.Info.Min, plot.Info.Max
+	return pos.X >= mn.X and pos.X <= mx.X and pos.Z >= mn.Y and pos.Z <= mx.Y
+end
+
+local function freeTank(player: Player, profile: Data.Profile): number?
+	local slots = State.TankSlots(player, profile)
+	for i = 1, slots do
+		if not profile.Tanks[tostring(i)] then
+			return i
+		end
+	end
+	return nil
+end
+
+local function isLocked(plot: Plot): boolean
+	return os.clock() < plot.LockedUntil
+end
+
+------------------------------------------------------------------------
+-- Aquarium-Anzeige
+------------------------------------------------------------------------
+local function clearModel(plot: Plot, index: number)
+	local m = plot.Models[index]
+	if m then
+		m:Destroy()
+		plot.Models[index] = nil
+	end
+end
+
+local function renderTank(plot: Plot, index: number)
+	clearModel(plot, index)
+	local pad = plot.Info.Pads[index]
+	local label = plot.Info.PadLabels[index]
+	local owner = plot.Owner
+	local take = plot.TakePrompts[index]
+	local steal = plot.StealPrompts[index]
+	take.Enabled = false
+	steal.Enabled = false
+	if not owner then
+		label.Text = ""
+		return
+	end
+	local profile = Data.Get(owner)
+	if not profile then
+		return
+	end
+	local slots = State.TankSlots(owner, profile)
+	if index > slots then
+		label.Text = "🔒"
+		label.TextColor3 = Color3.fromRGB(180, 180, 180)
+		return
+	end
+	local item = profile.Tanks[tostring(index)]
+	if not item then
+		label.Text = "Empty"
+		label.TextColor3 = Color3.fromRGB(200, 200, 200)
+		return
+	end
+	local def = Config.FishById[item.Id]
+	local scale = math.min(1, 7.5 / (3 * def.Size))
+	local model = FishModel.Build(item.Id, item.M, scale)
+	model:PivotTo(pad.CFrame * CFrame.new(0, 4, 0) * CFrame.Angles(0, math.rad(90 * plot.Info.Side), 0))
+	model:SetAttribute("Bob", true)
+	model.Parent = pad
+	plot.Models[index] = model
+	local income = FishLogic.Income(item) * State.CashMult(owner, profile)
+	label.Text = string.format("%s\n%s/s", FishLogic.DisplayName(item), Format.Cash(income))
+	label.TextColor3 = Config.RarityById[def.Rarity].Color
+	take.ObjectText = FishLogic.DisplayName(item)
+	steal.ObjectText = FishLogic.DisplayName(item)
+	take.Enabled = true
+	steal.Enabled = true
+end
+
+function BaseService.Render(player: Player)
+	local plot = plotOf(player)
+	if not plot then
+		return
+	end
+	for i = 1, #plot.Info.Pads do
+		if not plot.Stealing[i] then
+			renderTank(plot, i)
+		end
+	end
+end
+
+------------------------------------------------------------------------
+-- Aquarium-Aktionen (aus dem Inventar)
+------------------------------------------------------------------------
+function BaseService.PlaceFromBag(player: Player, uid: string): (boolean, string)
+	local profile = Data.Get(player)
+	local plot = plotOf(player)
+	if not profile or not plot then
+		return false, "No base"
+	end
+	local bagIndex: number? = nil
+	for i, it in profile.Bag do
+		if it.Uid == uid then
+			bagIndex = i
+			break
+		end
+	end
+	if not bagIndex then
+		return false, "Fish not found"
+	end
+	local slot = freeTank(player, profile)
+	if not slot then
+		return false, "Aquarium full! Take out a weaker fish first."
+	end
+	local item = table.remove(profile.Bag, bagIndex) :: Item
+	profile.Tanks[tostring(slot)] = item
+	renderTank(plot, slot)
+	State.MarkDirty(player)
+	return true, "Placed " .. FishLogic.DisplayName(item)
+end
+
+local function takeToBag(player: Player, index: number)
+	local profile = Data.Get(player)
+	local plot = plotOf(player)
+	if not profile or not plot or plot.Stealing[index] then
+		return
+	end
+	local item = profile.Tanks[tostring(index)]
+	if not item then
+		return
+	end
+	if #profile.Bag >= Config.BagSize then
+		Remotes.NotifyPlayer(player, "Your bag is full!", RED)
+		return
+	end
+	profile.Tanks[tostring(index)] = nil
+	table.insert(profile.Bag, item)
+	renderTank(plot, index)
+	State.MarkDirty(player)
+	Remotes.NotifyPlayer(player, FishLogic.DisplayName(item) .. " moved to your bag")
+end
+
+------------------------------------------------------------------------
+-- Klauen
+------------------------------------------------------------------------
+local function attachCarry(thief: Player, item: Item): Model?
+	local root = rootOf(thief)
+	if not root then
+		return nil
+	end
+	local def = Config.FishById[item.Id]
+	local model = FishModel.Build(item.Id, item.M, math.min(1, 5 / (3 * def.Size)))
+	FishModel.MakeCarryable(model)
+	model.Name = "CarriedFish"
+	model:PivotTo(root.CFrame * CFrame.new(0, 4.5, 0))
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = model.PrimaryPart
+	weld.Parent = model
+	model.Parent = thief.Character
+	return model
+end
+
+local function startSteal(thief: Player, plot: Plot, index: number)
+	local owner = plot.Owner
+	if not owner or owner == thief then
+		return
+	end
+	if carrying[thief] then
+		Remotes.NotifyPlayer(thief, "You are already carrying a fish!", RED)
+		return
+	end
+	if isLocked(plot) then
+		Remotes.NotifyPlayer(thief, "This base is locked! 🔒", RED)
+		return
+	end
+	if plot.Stealing[index] then
+		return
+	end
+	local ownerProfile = Data.Get(owner)
+	local thiefProfile = Data.Get(thief)
+	if not ownerProfile or not thiefProfile then
+		return
+	end
+	local item = ownerProfile.Tanks[tostring(index)]
+	if not item then
+		return
+	end
+	if not freeTank(thief, thiefProfile) and #thiefProfile.Bag >= Config.BagSize then
+		Remotes.NotifyPlayer(thief, "No space in your aquarium or bag!", RED)
+		return
+	end
+	local carried = attachCarry(thief, item)
+	if not carried then
+		return
+	end
+
+	carrying[thief] = true
+	plot.Stealing[index] = thief
+	clearModel(plot, index)
+	plot.Info.PadLabels[index].Text = "⚠️ BEING STOLEN"
+	plot.Info.PadLabels[index].TextColor3 = RED
+	plot.TakePrompts[index].Enabled = false
+	plot.StealPrompts[index].Enabled = false
+
+	local thiefChar = thief.Character
+	local hum = if thiefChar then thiefChar:FindFirstChildOfClass("Humanoid") else nil
+	local oldSpeed = if hum then hum.WalkSpeed else 16
+	if hum then
+		hum.WalkSpeed = Config.Steal.CarryWalkSpeed
+	end
+
+	local fishName = FishLogic.DisplayName(item)
+	Remotes.NotifyPlayer(owner, "🚨 " .. thief.DisplayName .. " is stealing your " .. fishName .. "! Touch them to get it back!", RED)
+	Remotes.NotifyPlayer(thief, "Bring the " .. fishName .. " to your base! 🏃", GOLD)
+
+	local started = os.clock()
+	local result = "fail"
+	while true do
+		task.wait(0.15)
+		if plot.Owner ~= owner or owner.Parent ~= Players then
+			result = "abort"
+			break
+		end
+		local thiefRoot = rootOf(thief)
+		if not thiefRoot or thief.Parent ~= Players then
+			result = "fail"
+			break
+		end
+		local ownerRoot = rootOf(owner)
+		if ownerRoot and (ownerRoot.Position - thiefRoot.Position).Magnitude <= Config.Steal.CatchDistance then
+			result = "caught"
+			break
+		end
+		local thiefPlot = plotOf(thief)
+		if thiefPlot and inside(thiefPlot, thiefRoot.Position) then
+			result = "success"
+			break
+		end
+		if os.clock() - started > Config.Steal.Timeout then
+			result = "fail"
+			break
+		end
+	end
+
+	carrying[thief] = nil
+	if carried.Parent then
+		carried:Destroy()
+	end
+	if hum and hum.Parent then
+		hum.WalkSpeed = oldSpeed
+	end
+	plot.Stealing[index] = nil
+
+	if result == "success" and ownerProfile.Tanks[tostring(index)] == item then
+		ownerProfile.Tanks[tostring(index)] = nil
+		local slot = freeTank(thief, thiefProfile)
+		if slot then
+			thiefProfile.Tanks[tostring(slot)] = item
+			local thiefPlot = plotOf(thief)
+			if thiefPlot then
+				renderTank(thiefPlot, slot)
+			end
+		else
+			table.insert(thiefProfile.Bag, item)
+		end
+		thiefProfile.Index[item.Id] = true
+		renderTank(plot, index)
+		State.MarkDirty(owner)
+		State.MarkDirty(thief)
+		Remotes.NotifyPlayer(thief, "✅ You stole " .. fishName .. "!", GREEN)
+		Remotes.NotifyPlayer(owner, "😭 " .. thief.DisplayName .. " stole your " .. fishName .. "!", RED)
+	elseif result ~= "abort" then
+		renderTank(plot, index)
+		if result == "caught" then
+			Remotes.NotifyPlayer(owner, "💪 You got your " .. fishName .. " back!", GREEN)
+			Remotes.NotifyPlayer(thief, "❌ Caught! The fish went back.", RED)
+		else
+			Remotes.NotifyPlayer(thief, "❌ The fish escaped back home.", RED)
+		end
+	end
+end
+
+------------------------------------------------------------------------
+-- Abschließen
+------------------------------------------------------------------------
+local function setLockVisual(plot: Plot)
+	local locked = isLocked(plot)
+	plot.Info.Barrier.Transparency = if locked then 0.35 else 1
+	plot.Info.Barrier.CanCollide = locked
+end
+
+local function tryLock(plot: Plot, player: Player)
+	if plot.Owner ~= player then
+		return
+	end
+	local now = os.clock()
+	if now < plot.LockedUntil or now < plot.CooldownUntil then
+		return
+	end
+	plot.LockedUntil = now + Config.Steal.LockDuration
+	plot.CooldownUntil = plot.LockedUntil + Config.Steal.LockCooldown
+	setLockVisual(plot)
+	-- Fremde aus der Basis werfen
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			local r = rootOf(other)
+			if r and inside(plot, r.Position) then
+				r.CFrame = CFrame.new(plot.Info.EntranceOutside)
+			end
+		end
+	end
+	Remotes.NotifyPlayer(player, "🔒 Base locked for " .. Config.Steal.LockDuration .. "s", GREEN)
+end
+
+------------------------------------------------------------------------
+-- Zuteilung
+------------------------------------------------------------------------
+local function setCollisionGroup(character: Model, group: string)
+	for _, d in character:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CollisionGroup = group
+		end
+	end
+	character.DescendantAdded:Connect(function(d)
+		if d:IsA("BasePart") then
+			d.CollisionGroup = group
+		end
+	end)
+end
+
+function BaseService.OnCharacter(player: Player, character: Model)
+	local plot = plotOf(player)
+	if not plot then
+		return
+	end
+	setCollisionGroup(character, "Owner" .. plot.Info.Index)
+	task.defer(function()
+		local root = character:WaitForChild("HumanoidRootPart", 5) :: BasePart?
+		if root then
+			task.wait(0.1)
+			character:PivotTo(plot.Info.SpawnCFrame)
+		end
+	end)
+end
+
+function BaseService.Assign(player: Player): boolean
+	for i, plot in plots do
+		if not plot.Owner then
+			plot.Owner = player
+			plot.LockedUntil = 0
+			plot.CooldownUntil = 0
+			local rt = State.Get(player)
+			if rt then
+				rt.PlotIndex = i
+			end
+			plot.Info.SignLabel.Text = player.DisplayName .. "'s Base"
+			plot.Info.Model:SetAttribute("OwnerUserId", player.UserId)
+			for _, pad in plot.Info.Pads do
+				pad:SetAttribute("OwnerUserId", player.UserId)
+			end
+			setLockVisual(plot)
+			BaseService.Render(player)
+			return true
+		end
+	end
+	return false
+end
+
+function BaseService.Release(player: Player)
+	local plot = plotOf(player)
+	if not plot then
+		return
+	end
+	plot.Owner = nil
+	plot.LockedUntil = 0
+	setLockVisual(plot)
+	plot.Info.SignLabel.Text = "Empty Base"
+	plot.Info.CollectLabel.Text = ""
+	plot.Info.LockLabel.Text = "🔓 LOCK BASE"
+	plot.Info.Model:SetAttribute("OwnerUserId", nil)
+	for i, pad in plot.Info.Pads do
+		pad:SetAttribute("OwnerUserId", nil)
+		renderTank(plot, i)
+	end
+end
+
+function BaseService.HasPlot(player: Player): boolean
+	return plotOf(player) ~= nil
+end
+
+-- Nach Rebirth/Gamepass neu zeichnen
+function BaseService.Refresh(player: Player)
+	BaseService.Render(player)
+end
+
+-- Wird beim Rebirth benutzt
+function BaseService.ClearTanks(player: Player)
+	local profile = Data.Get(player)
+	if profile then
+		profile.Tanks = {}
+	end
+	BaseService.Render(player)
+end
+
+-- Fügt einen Fisch ins Aquarium (falls Platz) sonst in die Tasche. Gibt "tank"/"bag"/nil zurück.
+function BaseService.Store(player: Player, item: Item): string?
+	local profile = Data.Get(player)
+	if not profile then
+		return nil
+	end
+	if #profile.Bag < Config.BagSize then
+		table.insert(profile.Bag, item)
+		return "bag"
+	end
+	local slot = freeTank(player, profile)
+	local plot = plotOf(player)
+	if slot and plot then
+		profile.Tanks[tostring(slot)] = item
+		renderTank(plot, slot)
+		return "tank"
+	end
+	return nil
+end
+
+function BaseService.IncomeOf(player: Player, profile: Data.Profile): number
+	local sum = 0
+	local plot = plotOf(player)
+	for key, item in profile.Tanks do
+		local idx = tonumber(key)
+		if not (plot and idx and plot.Stealing[idx]) then
+			sum += FishLogic.Income(item)
+		end
+	end
+	return sum * State.CashMult(player, profile)
+end
+
+------------------------------------------------------------------------
+-- Start
+------------------------------------------------------------------------
+local function makePrompt(pad: BasePart, action: string, kind: string, hold: number): ProximityPrompt
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = action
+	p.HoldDuration = hold
+	p.MaxActivationDistance = 9
+	p.RequiresLineOfSight = false
+	p.Enabled = false
+	p.KeyboardKeyCode = if kind == "Take" then Enum.KeyCode.E else Enum.KeyCode.F
+	p.UIOffset = if kind == "Take" then Vector2.zero else Vector2.new(0, 70)
+	p:SetAttribute("PromptKind", kind)
+	p.Parent = pad
+	return p
+end
+
+function BaseService.Init(map: MapBuilder.MapInfo)
+	for i, info in map.Plots do
+		local plot: Plot = {
+			Info = info,
+			Owner = nil,
+			Models = {},
+			LockedUntil = 0,
+			CooldownUntil = 0,
+			Stealing = {},
+			TakePrompts = {},
+			StealPrompts = {},
+		}
+		plots[i] = plot
+		for index, pad in info.Pads do
+			local take = makePrompt(pad, "Take to bag", "Take", 0)
+			local steal = makePrompt(pad, "STEAL", "Steal", Config.Steal.HoldTime)
+			plot.TakePrompts[index] = take
+			plot.StealPrompts[index] = steal
+			take.Triggered:Connect(function(player)
+				if plot.Owner == player then
+					takeToBag(player, index)
+				end
+			end)
+			steal.Triggered:Connect(function(player)
+				if plot.Owner and plot.Owner ~= player then
+					task.spawn(startSteal, player, plot, index)
+				end
+			end)
+		end
+
+		local collectDebounce: { [Player]: number } = {}
+		info.CollectPad.Touched:Connect(function(hit)
+			local player = Players:GetPlayerFromCharacter(hit.Parent)
+			if not player or player ~= plot.Owner then
+				return
+			end
+			local now = os.clock()
+			if (collectDebounce[player] or 0) > now then
+				return
+			end
+			collectDebounce[player] = now + 0.5
+			local profile = Data.Get(player)
+			if profile and profile.Stored >= 1 then
+				local amount = math.floor(profile.Stored)
+				profile.Stored -= amount
+				State.AddCash(player, amount, true)
+				Remotes.NotifyPlayer(player, "+" .. Format.Cash(amount), GREEN)
+			end
+		end)
+
+		info.LockButton.Touched:Connect(function(hit)
+			local player = Players:GetPlayerFromCharacter(hit.Parent)
+			if player then
+				tryLock(plot, player)
+			end
+		end)
+	end
+
+	-- Einkommen jede Sekunde + Schilder aktualisieren
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for _, plot in plots do
+				local owner = plot.Owner
+				if owner then
+					local profile = Data.Get(owner)
+					local rt = State.Get(owner)
+					if profile and rt then
+						local income = BaseService.IncomeOf(owner, profile)
+						profile.Stored += income
+						if rt.Income ~= income or income > 0 then
+							rt.Income = income
+							State.MarkDirty(owner)
+						end
+						plot.Info.CollectLabel.Text = "💰 " .. Format.Cash(profile.Stored) .. "\nStep here to collect"
+					end
+					local now = os.clock()
+					if now < plot.LockedUntil then
+						plot.Info.LockLabel.Text = "🔒 LOCKED " .. math.ceil(plot.LockedUntil - now) .. "s"
+					elseif now < plot.CooldownUntil then
+						plot.Info.LockLabel.Text = "⏳ Ready in " .. math.ceil(plot.CooldownUntil - now) .. "s"
+					else
+						plot.Info.LockLabel.Text = "🔓 LOCK BASE"
+					end
+					setLockVisual(plot)
+				end
+			end
+		end
+	end)
+end
+
+return BaseService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="11">
+        <Properties>
+          <string name="Name">Data</string>
+          <string name="Source"><![CDATA[--!strict
+-- Spielerdaten mit DataStoreService.
+-- Schlägt das Laden fehl, wird in dieser Sitzung NICHT gespeichert,
+-- damit nie gute Daten mit leeren überschrieben werden.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
+
+type Item = FishLogic.Item
+
+export type Profile = {
+	Cash: number,
+	TotalEarned: number,
+	Stored: number,
+	Rebirths: number,
+	Bag: { Item },
+	Tanks: { [string]: Item },
+	Rods: { [string]: boolean },
+	Rod: string,
+	Index: { [string]: boolean },
+	Codes: { [string]: boolean },
+	DailyDay: number,
+	DailyStreak: number,
+	Receipts: { string },
+	MysteryBait: number,
+	LuckUntil: number,
+	Caught: number,
+	ReferredBy: number,
+	ReferralsClaimed: number,
+	LastSeen: number,
+	TutorialDone: boolean,
+	NextUid: number,
+	NoSave: boolean?,
+}
+
+local Data = {}
+
+local profiles: { [Player]: Profile } = {}
+
+local store: DataStore? = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(Config.DataStoreName)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[Data] DataStore nicht verfügbar (in Studio: Game Settings > Security > API Services erlauben):", result)
+	end
+end
+
+local function newProfile(): Profile
+	return {
+		Cash = Config.StartCash,
+		TotalEarned = 0,
+		Stored = 0,
+		Rebirths = 0,
+		Bag = {},
+		Tanks = {},
+		Rods = { twig = true },
+		Rod = "twig",
+		Index = {},
+		Codes = {},
+		DailyDay = 0,
+		DailyStreak = 0,
+		Receipts = {},
+		MysteryBait = 0,
+		LuckUntil = 0,
+		Caught = 0,
+		ReferredBy = 0,
+		ReferralsClaimed = 0,
+		LastSeen = 0,
+		TutorialDone = false,
+		NextUid = 1,
+	}
+end
+
+local function validItem(x: any): Item?
+	if type(x) ~= "table" then
+		return nil
+	end
+	if type(x.Id) ~= "string" or not Config.FishById[x.Id] then
+		return nil
+	end
+	if type(x.W) ~= "number" then
+		return nil
+	end
+	local m = if type(x.M) == "string" and (x.M == "" or Config.MutationById[x.M]) then x.M else ""
+	return {
+		Uid = if type(x.Uid) == "string" then x.Uid else tostring(math.random(1, 1e9)),
+		Id = x.Id,
+		W = x.W,
+		M = m,
+		Fav = x.Fav == true,
+	}
+end
+
+local NUMBER_FIELDS = {
+	"Cash",
+	"TotalEarned",
+	"Stored",
+	"Rebirths",
+	"DailyDay",
+	"DailyStreak",
+	"MysteryBait",
+	"LuckUntil",
+	"Caught",
+	"ReferredBy",
+	"ReferralsClaimed",
+	"LastSeen",
+	"NextUid",
+}
+
+local function reconcile(saved: any): Profile
+	local p = newProfile()
+	if type(saved) ~= "table" then
+		return p
+	end
+	local pAny = p :: any
+	for _, key in NUMBER_FIELDS do
+		if type(saved[key]) == "number" and saved[key] == saved[key] then
+			pAny[key] = saved[key]
+		end
+	end
+	if type(saved.TutorialDone) == "boolean" then
+		p.TutorialDone = saved.TutorialDone
+	end
+	if type(saved.Rod) == "string" and Config.RodById[saved.Rod] then
+		p.Rod = saved.Rod
+	end
+	for _, field in { "Rods", "Index", "Codes" } do
+		if type(saved[field]) == "table" then
+			for k, v in saved[field] do
+				if type(k) == "string" and v == true then
+					pAny[field][k] = true
+				end
+			end
+		end
+	end
+	if type(saved.Bag) == "table" then
+		for _, raw in saved.Bag do
+			local item = validItem(raw)
+			if item and #p.Bag < Config.BagSize then
+				table.insert(p.Bag, item)
+			end
+		end
+	end
+	if type(saved.Tanks) == "table" then
+		for key, raw in saved.Tanks do
+			local index = tonumber(key)
+			local item = validItem(raw)
+			if index and item and index >= 1 and index <= Config.MaxTanks then
+				p.Tanks[tostring(index)] = item
+			end
+		end
+	end
+	if type(saved.Receipts) == "table" then
+		for _, r in saved.Receipts do
+			if type(r) == "string" then
+				table.insert(p.Receipts, r)
+			end
+		end
+	end
+	if not p.Rods[p.Rod] then
+		p.Rod = "twig"
+	end
+	return p
+end
+
+local function keyFor(userId: number): string
+	return "p_" .. userId
+end
+
+function Data.Load(player: Player): Profile
+	if not store then
+		local p = newProfile()
+		p.NoSave = true
+		profiles[player] = p
+		return p
+	end
+	local activeStore = store :: DataStore
+	local saved: any = nil
+	local success = false
+	for attempt = 1, 3 do
+		local ok, result = pcall(function()
+			return activeStore:GetAsync(keyFor(player.UserId))
+		end)
+		if ok then
+			saved = result
+			success = true
+			break
+		end
+		warn(string.format("[Data] Laden fehlgeschlagen (Versuch %d): %s", attempt, tostring(result)))
+		task.wait(attempt * 2)
+	end
+	local profile = reconcile(saved)
+	profile.NoSave = not success
+	profiles[player] = profile
+	return profile
+end
+
+function Data.IsNew(profile: Profile): boolean
+	return profile.LastSeen == 0
+end
+
+function Data.Get(player: Player): Profile?
+	return profiles[player]
+end
+
+function Data.All(): { [Player]: Profile }
+	return profiles
+end
+
+function Data.Save(player: Player)
+	local profile = profiles[player]
+	if not profile or profile.NoSave or not store then
+		return
+	end
+	profile.LastSeen = os.time()
+	local activeStore = store :: DataStore
+	local payload = table.clone(profile) :: any
+	payload.NoSave = nil
+	for attempt = 1, 3 do
+		local ok, err = pcall(function()
+			activeStore:SetAsync(keyFor(player.UserId), payload, { player.UserId })
+		end)
+		if ok then
+			return
+		end
+		warn(string.format("[Data] Speichern fehlgeschlagen (Versuch %d): %s", attempt, tostring(err)))
+		task.wait(attempt)
+	end
+end
+
+function Data.Release(player: Player)
+	Data.Save(player)
+	profiles[player] = nil
+end
+
+function Data.NewUid(profile: Profile): string
+	local uid = tostring(profile.NextUid)
+	profile.NextUid += 1
+	return uid
+end
+
+function Data.AddReceipt(profile: Profile, id: string)
+	table.insert(profile.Receipts, id)
+	while #profile.Receipts > 60 do
+		table.remove(profile.Receipts, 1)
+	end
+end
+
+function Data.HasReceipt(profile: Profile, id: string): boolean
+	return table.find(profile.Receipts, id) ~= nil
+end
+
+-- Alle 2 Minuten automatisch speichern
+task.spawn(function()
+	while true do
+		task.wait(120)
+		for _, player in Players:GetPlayers() do
+			task.spawn(Data.Save, player)
+		end
+	end
+end)
+
+game:BindToClose(function()
+	local pending = 0
+	for _, player in Players:GetPlayers() do
+		pending += 1
+		task.spawn(function()
+			Data.Save(player)
+			pending -= 1
+		end)
+	end
+	local start = os.clock()
+	while pending > 0 and os.clock() - start < 25 do
+		task.wait(0.2)
+	end
+end)
+
+return Data
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="12">
+        <Properties>
+          <string name="Name">EventService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Automatische Server-Events (Lucky Tide, Golden Hour), damit Spieler bleiben.
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(script.Parent.Remotes)
+local State = require(script.Parent.State)
+
+local EventService = {}
+
+local function markAll()
+	for _, p in Players:GetPlayers() do
+		State.MarkDirty(p)
+	end
+end
+
+function EventService.Start(eventId: string, duration: number)
+	for _, e in Config.Events.List do
+		if e.Id == eventId then
+			Workspace:SetAttribute("EventId", e.Id)
+			Workspace:SetAttribute("EventEnds", os.time() + duration)
+			Remotes.NotifyAll("🌊 " .. e.Name .. " has started! " .. e.Luck .. "x luck + " .. e.Mutation .. " fish!", e.Color)
+			markAll()
+			return
+		end
+	end
+end
+
+function EventService.Init()
+	Workspace:SetAttribute("EventId", "")
+	Workspace:SetAttribute("EventEnds", 0)
+	Workspace:SetAttribute("NextEventAt", os.time() + Config.Events.Interval)
+	task.spawn(function()
+		local i = 0
+		while true do
+			local nextAt = Workspace:GetAttribute("NextEventAt") :: number
+			task.wait(math.max(1, nextAt - os.time()))
+			i += 1
+			local e = Config.Events.List[((i - 1) % #Config.Events.List) + 1]
+			EventService.Start(e.Id, Config.Events.Duration)
+			Workspace:SetAttribute("NextEventAt", os.time() + Config.Events.Interval)
+			task.wait(Config.Events.Duration)
+			Workspace:SetAttribute("EventId", "")
+			Remotes.NotifyAll(e.Name .. " is over. Next event in " .. math.floor((Config.Events.Interval - Config.Events.Duration) / 60) .. " min!")
+			markAll()
+		end
+	end)
+end
+
+return EventService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="13">
+        <Properties>
+          <string name="Name">FishingService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Angeln: Auswerfen prüfen, Fang würfeln, Ergebnis des Minispiels annehmen.
+-- Der Server entscheidet den Fisch, der Client spielt nur das Minispiel.
+
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
+local Data = require(script.Parent.Data)
+local State = require(script.Parent.State)
+local Remotes = require(script.Parent.Remotes)
+local BaseService = require(script.Parent.BaseService)
+
+type Pending = {
+	Token: string,
+	FishId: string,
+	Weight: number,
+	Mutation: string,
+	CastAt: number,
+	BiteDelay: number,
+	UsedBait: boolean,
+}
+
+local FishingService = {}
+
+local pending: { [Player]: Pending } = {}
+local rng = Random.new()
+
+local function rand(): number
+	return rng:NextNumber()
+end
+
+-- In welcher Angelzone steht der Spieler?
+function FishingService.ZoneAt(position: Vector3): string?
+	local best: string? = nil
+	local bestLuck = -1
+	for _, z in CollectionService:GetTagged("FishingZone") do
+		if z:IsA("BasePart") then
+			local localPos = z.CFrame:PointToObjectSpace(position)
+			local half = z.Size / 2
+			if math.abs(localPos.X) <= half.X and math.abs(localPos.Y) <= half.Y and math.abs(localPos.Z) <= half.Z then
+				local id = z:GetAttribute("Zone")
+				if type(id) == "string" and Config.Zones[id] and Config.Zones[id].Luck > bestLuck then
+					best = id
+					bestLuck = Config.Zones[id].Luck
+				end
+			end
+		end
+	end
+	return best
+end
+
+local function cast(player: Player, power: any): any
+	local profile = Data.Get(player)
+	if not profile then
+		return { Ok = false, Message = "Loading..." }
+	end
+	local char = player.Character
+	local root = if char then char:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+	if not root then
+		return { Ok = false, Message = "No character" }
+	end
+	local zoneId = FishingService.ZoneAt(root.Position)
+	if not zoneId then
+		return { Ok = false, Message = "Walk onto a dock or pier to fish! 🎣" }
+	end
+	local zone = Config.Zones[zoneId]
+	if profile.Rebirths < zone.Rebirths then
+		return { Ok = false, Message = zone.Name .. " needs " .. zone.Rebirths .. " rebirth(s)! ♻️" }
+	end
+	if #profile.Bag >= Config.BagSize then
+		return { Ok = false, Message = "Your bag is full! Sell fish or put them in your aquarium. 🎒" }
+	end
+	-- Abgebrochener Wurf mit Mystery Bait: Köder zurückgeben
+	local previous = pending[player]
+	if previous and previous.UsedBait then
+		profile.MysteryBait += 1
+	end
+	pending[player] = nil
+	local rod = Config.RodById[profile.Rod] or Config.RodById.twig
+	local p = if type(power) == "number" then math.clamp(power, 0, 1) else 0.5
+
+	local luck = State.Luck(player, profile) * zone.Luck
+	local event = State.ActiveEvent()
+	local usedBait = profile.MysteryBait > 0
+	local fishId, weight, mutation = FishLogic.Roll({
+		Zone = zoneId,
+		Luck = luck,
+		EventMutation = if event then event.Mutation else nil,
+		EventMutationChance = if event then event.MutationChance else nil,
+		ForcedOdds = if usedBait then Config.MysteryBaitOdds else nil,
+	}, rand)
+	if usedBait then
+		profile.MysteryBait -= 1
+		State.MarkDirty(player)
+	end
+
+	-- Gut geworfen = schneller Biss
+	local base = Config.Fishing.MinBite + (Config.Fishing.MaxBite - Config.Fishing.MinBite) * rng:NextNumber()
+	local biteDelay = base / rod.Speed * (1.15 - 0.3 * p)
+
+	local token = HttpService:GenerateGUID(false)
+	pending[player] = {
+		Token = token,
+		FishId = fishId,
+		Weight = weight,
+		Mutation = mutation,
+		CastAt = os.clock(),
+		BiteDelay = biteDelay,
+		UsedBait = usedBait,
+	}
+	local def = Config.FishById[fishId]
+	return {
+		Ok = true,
+		Token = token,
+		BiteDelay = biteDelay,
+		Difficulty = FishLogic.Difficulty(fishId),
+		Control = rod.Control,
+		Auto = State.HasPass(player, "AutoFish"),
+		-- Nur Seltenheits-Farbe verraten (Spannung beim Biss)
+		RarityColor = Config.RarityById[def.Rarity].Color,
+		Rank = Config.RarityRank[def.Rarity],
+	}
+end
+
+local function result(player: Player, token: any, success: any): any
+	local p = pending[player]
+	if not p or p.Token ~= token then
+		return nil
+	end
+	pending[player] = nil
+	local profile = Data.Get(player)
+	if not profile then
+		return nil
+	end
+	local elapsed = os.clock() - p.CastAt
+	-- Grobe Schummel-Bremse: Minispiel dauert mindestens 1 Sekunde nach dem Biss
+	if elapsed < p.BiteDelay + 1 or elapsed > p.BiteDelay + 90 then
+		return nil
+	end
+	if success ~= true then
+		if p.UsedBait then
+			profile.MysteryBait += 1 -- Köder nicht verlieren, wenn der Fisch entkommt
+			State.MarkDirty(player)
+		end
+		return { Escaped = true }
+	end
+
+	local item: FishLogic.Item = {
+		Uid = Data.NewUid(profile),
+		Id = p.FishId,
+		W = p.Weight,
+		M = p.Mutation,
+		Fav = false,
+	}
+	local where = BaseService.Store(player, item)
+	if not where then
+		Remotes.NotifyPlayer(player, "No space! The fish swam away.", Color3.fromRGB(255, 90, 90))
+		return { Escaped = true }
+	end
+	local isNew = not profile.Index[item.Id]
+	profile.Index[item.Id] = true
+	profile.Caught += 1
+	State.MarkDirty(player)
+
+	local def = Config.FishById[item.Id]
+	local rank = Config.RarityRank[def.Rarity]
+	if rank >= 5 or item.M == "Rainbow" then
+		Remotes.BigCatch:FireAllClients(player.DisplayName, FishLogic.DisplayName(item), def.Rarity)
+	end
+	return {
+		Item = item,
+		Value = FishLogic.Value(item),
+		New = isNew,
+		Where = where,
+		ValueText = Format.Cash(FishLogic.Value(item)),
+	}
+end
+
+function FishingService.Init()
+	Remotes.Cast.OnServerInvoke = cast
+	Remotes.CatchResult.OnServerInvoke = result
+	Players.PlayerRemoving:Connect(function(player)
+		pending[player] = nil
+	end)
+end
+
+return FishingService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="14">
+        <Properties>
+          <string name="Name">LeaderboardService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Globale Ranglisten (OrderedDataStore) auf Tafeln am Spawn.
+
+local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local Data = require(script.Parent.Data)
+
+local LeaderboardService = {}
+
+type Board = {
+	Key: string,
+	Title: string,
+	Store: OrderedDataStore?,
+	Rows: { TextLabel },
+	Value: (Data.Profile) -> number,
+	Format: (number) -> string,
+}
+
+local boards: { Board } = {}
+local nameCache: { [number]: string } = {}
+
+local function nameOf(userId: number): string
+	if nameCache[userId] then
+		return nameCache[userId]
+	end
+	local ok, name = pcall(function()
+		return Players:GetNameFromUserIdAsync(userId)
+	end)
+	local result = if ok and type(name) == "string" then name else "Player"
+	nameCache[userId] = result
+	return result
+end
+
+local function buildGui(part: BasePart, title: string, color: Color3): { TextLabel }
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Right
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 30
+	gui.LightInfluence = 0
+	gui.Parent = part
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Padding = UDim.new(0, 4)
+	list.Parent = gui
+	local header = Instance.new("TextLabel")
+	header.Size = UDim2.new(1, 0, 0, 70)
+	header.BackgroundColor3 = color
+	header.Font = Enum.Font.FredokaOne
+	header.TextScaled = true
+	header.TextColor3 = Color3.new(1, 1, 1)
+	header.Text = title
+	header.LayoutOrder = 0
+	header.Parent = gui
+	local rows = {}
+	for i = 1, 10 do
+		local row = Instance.new("TextLabel")
+		row.Size = UDim2.new(1, 0, 0, 42)
+		row.BackgroundTransparency = if i % 2 == 0 then 1 else 0.85
+		row.BackgroundColor3 = Color3.new(1, 1, 1)
+		row.Font = Enum.Font.GothamBold
+		row.TextScaled = true
+		row.TextXAlignment = Enum.TextXAlignment.Left
+		row.TextColor3 = if i == 1 then Color3.fromRGB(255, 215, 0) elseif i == 2 then Color3.fromRGB(220, 220, 230) elseif i == 3 then Color3.fromRGB(230, 150, 80) else Color3.new(1, 1, 1)
+		row.Text = "  " .. i .. ". ---"
+		row.LayoutOrder = i
+		row.Parent = gui
+		table.insert(rows, row)
+	end
+	return rows
+end
+
+local function storeFor(key: string): OrderedDataStore?
+	local ok, store = pcall(function()
+		return DataStoreService:GetOrderedDataStore(Config.DataStoreName .. "_LB_" .. key)
+	end)
+	return if ok then store else nil
+end
+
+local function refresh()
+	for _, board in boards do
+		local store = board.Store
+		if store then
+			-- Werte der Spieler in diesem Server eintragen
+			for _, player in Players:GetPlayers() do
+				local profile = Data.Get(player)
+				if profile and not profile.NoSave then
+					local value = math.floor(board.Value(profile))
+					pcall(function()
+						store:SetAsync(tostring(player.UserId), value)
+					end)
+				end
+			end
+			local ok, pages = pcall(function()
+				return store:GetSortedAsync(false, 10)
+			end)
+			if ok and pages then
+				local entries = pages:GetCurrentPage()
+				for i, row in board.Rows do
+					local e = entries[i]
+					if e then
+						row.Text = string.format("  %d. %s  –  %s", i, nameOf(tonumber(e.key) or 0), board.Format(e.value))
+					else
+						row.Text = "  " .. i .. ". ---"
+					end
+				end
+			end
+		end
+	end
+end
+
+function LeaderboardService.Init(parts: { [string]: BasePart })
+	local defs = {
+		{ Key = "Earned", Title = "💰 TOP EARNERS", Color = Color3.fromRGB(40, 170, 80), Value = function(p: Data.Profile)
+			return p.TotalEarned
+		end, Format = Format.Cash },
+		{ Key = "Rebirths", Title = "♻️ TOP REBIRTHS", Color = Color3.fromRGB(150, 80, 230), Value = function(p: Data.Profile)
+			return p.Rebirths
+		end, Format = function(n: number)
+			return tostring(n)
+		end },
+		{ Key = "Caught", Title = "🎣 MOST FISH CAUGHT", Color = Color3.fromRGB(40, 140, 230), Value = function(p: Data.Profile)
+			return p.Caught
+		end, Format = Format.Number },
+	}
+	for _, d in defs do
+		local part = parts[d.Key]
+		if part then
+			table.insert(boards, {
+				Key = d.Key,
+				Title = d.Title,
+				Store = storeFor(d.Key),
+				Rows = buildGui(part, d.Title, d.Color),
+				Value = d.Value,
+				Format = d.Format,
+			})
+		end
+	end
+	task.spawn(function()
+		task.wait(10)
+		while true do
+			refresh()
+			task.wait(120)
+		end
+	end)
+end
+
+return LeaderboardService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="15">
+        <Properties>
+          <string name="Name">Main</string>
+          <token name="RunContext">0</token>
+          <string name="Source"><![CDATA[--!strict
+-- Startpunkt des Servers: Karte bauen, Dienste starten, Spieler verwalten.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
+
+local Remotes = require(script.Parent.Remotes)
+local Data = require(script.Parent.Data)
+local State = require(script.Parent.State)
+local MapBuilder = require(script.Parent.MapBuilder)
+local BaseService = require(script.Parent.BaseService)
+local FishingService = require(script.Parent.FishingService)
+local ShopService = require(script.Parent.ShopService)
+local RewardService = require(script.Parent.RewardService)
+local MonetizationService = require(script.Parent.MonetizationService)
+local EventService = require(script.Parent.EventService)
+local LeaderboardService = require(script.Parent.LeaderboardService)
+
+local map = MapBuilder.Build()
+BaseService.Init(map)
+FishingService.Init()
+ShopService.Init()
+RewardService.Init()
+MonetizationService.Init()
+EventService.Init()
+LeaderboardService.Init(map.Leaderboards)
+
+Remotes.TutorialDone.OnServerEvent:Connect(function(player)
+	local profile = Data.Get(player)
+	if profile then
+		profile.TutorialDone = true
+	end
+end)
+
+local function offlineEarnings(player: Player, profile: Data.Profile)
+	if profile.LastSeen <= 0 then
+		return
+	end
+	local seconds = math.clamp(os.time() - profile.LastSeen, 0, Config.OfflineEarnings.MaxHours * 3600)
+	if seconds < 60 then
+		return
+	end
+	local income = BaseService.IncomeOf(player, profile)
+	local amount = math.floor(income * seconds * Config.OfflineEarnings.Rate)
+	if amount > 0 then
+		profile.Stored += amount
+		Remotes.NotifyPlayer(player, "🌙 While you were away your fish earned " .. Format.Cash(amount) .. "! Collect it at your base.", Color3.fromRGB(150, 200, 255))
+	end
+end
+
+local function onPlayerAdded(player: Player)
+	State.Init(player)
+	State.CreateLeaderstats(player)
+	local profile = Data.Load(player)
+	if player.Parent ~= Players then
+		Data.Release(player)
+		State.Remove(player)
+		return
+	end
+
+	if not BaseService.Assign(player) then
+		player:Kick("This server is full. Please join another server!")
+		return
+	end
+
+	MonetizationService.LoadPasses(player)
+	ShopService.GiveRodTool(player)
+	offlineEarnings(player, profile)
+	RewardService.OnJoin(player)
+
+	player.CharacterAdded:Connect(function(character)
+		BaseService.OnCharacter(player, character)
+		task.defer(ShopService.GiveRodTool, player)
+	end)
+	if player.Character then
+		BaseService.OnCharacter(player, player.Character)
+		task.defer(ShopService.GiveRodTool, player)
+	end
+
+	if profile.NoSave then
+		Remotes.NotifyPlayer(player, "⚠️ Your data couldn't load – progress in this server won't be saved. Try rejoining.", Color3.fromRGB(255, 120, 80))
+	end
+	State.MarkDirty(player)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, p in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, p)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	BaseService.Release(player)
+	Data.Release(player)
+	State.Remove(player)
+end)
+
+-- Damit FishLogic beim Start einmal geladen und geprüft wird
+assert(FishLogic.RebirthCost(0) == Config.Rebirth.BaseCost, "Konfiguration fehlerhaft")
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="16">
+        <Properties>
+          <string name="Name">MapBuilder</string>
+          <string name="Source"><![CDATA[--!strict
+-- Baut die komplette Karte beim Serverstart aus Code:
+-- See (Terrain-Wasser), 8 Basen am Ufer, Stege, Tiefsee-Steg, Abyss-Plattform,
+-- Spawn-Platz mit Shop, Fischmarkt und Ranglisten.
+
+local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
+local PhysicsService = game:GetService("PhysicsService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local MapBuilder = {}
+
+export type PlotInfo = {
+	Index: number,
+	Model: Model,
+	Side: number,
+	Pads: { BasePart },
+	PadLabels: { TextLabel },
+	CollectPad: BasePart,
+	CollectLabel: TextLabel,
+	LockButton: BasePart,
+	LockLabel: TextLabel,
+	Barrier: BasePart,
+	SignLabel: TextLabel,
+	SpawnCFrame: CFrame,
+	Min: Vector2,
+	Max: Vector2,
+	EntranceOutside: Vector3,
+}
+
+export type MapInfo = {
+	Plots: { PlotInfo },
+	Leaderboards: { [string]: BasePart },
+}
+
+-- Maße
+local LAKE_X = 180
+local LAKE_Z = 55
+local PLOT_W = 72
+local PLOT_D = 80
+local PLOT_FRONT = 70
+local PLOT_XS = { -135, -45, 45, 135 }
+local WALL_H = 10
+local ENTRANCE_W = 18
+local WOOD = Color3.fromRGB(150, 105, 65)
+
+local mapFolder: Folder
+
+local function part(props: { [string]: any }): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	local parent = props.Parent
+	for k, v in props do
+		if k ~= "Parent" then
+			(p :: any)[k] = v
+		end
+	end
+	p.Parent = parent or mapFolder
+	return p
+end
+
+local function billboard(adornee: BasePart, text: string, size: UDim2, offset: Vector3, color: Color3, maxDistance: number?): TextLabel
+	local gui = Instance.new("BillboardGui")
+	gui.Size = size
+	gui.StudsOffset = offset
+	gui.MaxDistance = maxDistance or 160
+	gui.LightInfluence = 0
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.fromScale(1, 1)
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.TextColor3 = color
+	t.TextStrokeTransparency = 0.1
+	t.Text = text
+	t.Parent = gui
+	gui.Parent = adornee
+	return t
+end
+
+local function zone(zoneId: string, cf: CFrame, size: Vector3)
+	local z = part({
+		Name = "FishingZone",
+		CFrame = cf,
+		Size = size,
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+	})
+	z:SetAttribute("Zone", zoneId)
+	z:AddTag("FishingZone")
+end
+
+local function setupLighting()
+	Lighting.ClockTime = 14.5
+	Lighting.Brightness = 2.5
+	Lighting.EnvironmentDiffuseScale = 0.5
+	Lighting.EnvironmentSpecularScale = 0.5
+	local atmosphere = Instance.new("Atmosphere")
+	atmosphere.Density = 0.25
+	atmosphere.Haze = 1
+	atmosphere.Color = Color3.fromRGB(200, 225, 255)
+	atmosphere.Decay = Color3.fromRGB(110, 150, 200)
+	atmosphere.Parent = Lighting
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.5
+	bloom.Size = 28
+	bloom.Threshold = 1.7
+	bloom.Parent = Lighting
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Saturation = 0.18
+	cc.Contrast = 0.06
+	cc.Parent = Lighting
+	if not Lighting:FindFirstChildOfClass("Sky") then
+		Instance.new("Sky").Parent = Lighting
+	end
+end
+
+local function setupTerrain()
+	local terrain = Workspace.Terrain
+	terrain.WaterColor = Color3.fromRGB(40, 140, 190)
+	terrain.WaterTransparency = 0.55
+	terrain.WaterWaveSize = 0.12
+	terrain.WaterWaveSpeed = 8
+	terrain.WaterReflectance = 0.4
+	terrain:FillBlock(CFrame.new(0, -26, 0), Vector3.new(LAKE_X * 2 + 24, 8, LAKE_Z * 2 + 24), Enum.Material.Sand)
+	terrain:FillBlock(CFrame.new(0, -11, 0), Vector3.new(LAKE_X * 2, 22, LAKE_Z * 2), Enum.Material.Water)
+end
+
+local function tree(position: Vector3, scale: number, rng: Random)
+	part({
+		Name = "Trunk",
+		Size = Vector3.new(2, 10, 2) * scale,
+		Color = Color3.fromRGB(110, 75, 45),
+		Material = Enum.Material.Wood,
+		CFrame = CFrame.new(position + Vector3.new(0, 5 * scale, 0)),
+	})
+	part({
+		Name = "Leaves",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(11, 11, 11) * scale,
+		Color = Color3.fromRGB(60 + rng:NextInteger(0, 40), 160 + rng:NextInteger(0, 40), 80),
+		Material = Enum.Material.Grass,
+		CanCollide = false,
+		CFrame = CFrame.new(position + Vector3.new(0, 12 * scale, 0)),
+	})
+end
+
+local function buildPlot(index: number, cx: number, side: number): PlotInfo
+	local model = Instance.new("Model")
+	model.Name = "Plot" .. index
+	model:SetAttribute("PlotIndex", index)
+	model.Parent = mapFolder
+
+	local frontZ = side * PLOT_FRONT
+	local centerZ = side * (PLOT_FRONT + PLOT_D / 2)
+	local backZ = side * (PLOT_FRONT + PLOT_D)
+	local function world(lx: number, y: number, lz: number): Vector3
+		return Vector3.new(cx + lx, y, side * (PLOT_FRONT + lz))
+	end
+
+	local hue = (index - 1) / Config.PlotCount
+	local floorColor = Color3.fromHSV(hue, 0.18, 0.95)
+	local accent = Color3.fromHSV(hue, 0.65, 1)
+
+	part({ Name = "Floor", Parent = model, Size = Vector3.new(PLOT_W, 1, PLOT_D), CFrame = CFrame.new(cx, 0, centerZ), Color = floorColor, Material = Enum.Material.WoodPlanks })
+
+	local wall = Color3.fromRGB(240, 240, 245)
+	part({ Name = "WallBack", Parent = model, Size = Vector3.new(PLOT_W, WALL_H, 2), CFrame = CFrame.new(cx, WALL_H / 2, backZ), Color = wall })
+	part({ Name = "WallL", Parent = model, Size = Vector3.new(2, WALL_H, PLOT_D), CFrame = CFrame.new(cx - PLOT_W / 2, WALL_H / 2, centerZ), Color = wall })
+	part({ Name = "WallR", Parent = model, Size = Vector3.new(2, WALL_H, PLOT_D), CFrame = CFrame.new(cx + PLOT_W / 2, WALL_H / 2, centerZ), Color = wall })
+	local seg = (PLOT_W - ENTRANCE_W) / 2
+	for _, dir in { -1, 1 } do
+		part({ Name = "WallFront", Parent = model, Size = Vector3.new(seg, WALL_H, 2), CFrame = CFrame.new(cx + dir * (ENTRANCE_W / 2 + seg / 2), WALL_H / 2, frontZ), Color = wall })
+	end
+	for _, z in { frontZ, backZ } do
+		part({ Name = "Trim", Parent = model, Size = Vector3.new(PLOT_W + 2, 0.6, 2.4), CFrame = CFrame.new(cx, WALL_H + 0.3, z), Color = accent, Material = Enum.Material.Neon })
+	end
+
+	local barrier = part({
+		Name = "Barrier",
+		Parent = model,
+		Size = Vector3.new(ENTRANCE_W, WALL_H + 8, 1),
+		CFrame = CFrame.new(cx, (WALL_H + 8) / 2, frontZ),
+		Color = Color3.fromRGB(255, 60, 60),
+		Material = Enum.Material.ForceField,
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+	})
+	barrier.CollisionGroup = "Barrier" .. index
+
+	-- Aquarien 5 x 5 (Reihen vom Eingang nach hinten)
+	local pads: { BasePart } = {}
+	local padLabels: { TextLabel } = {}
+	local n = 0
+	for _, lz in { 20, 33, 46, 59, 72 } do
+		for _, lx in { -28, -14, 0, 14, 28 } do
+			n += 1
+			local pad = part({
+				Name = "Tank" .. n,
+				Parent = model,
+				Size = Vector3.new(10, 1, 10),
+				CFrame = CFrame.new(world(lx, 1, lz)),
+				Color = accent:Lerp(Color3.new(1, 1, 1), 0.5),
+				Material = Enum.Material.SmoothPlastic,
+			})
+			pad:SetAttribute("TankIndex", n)
+			-- Glaswand + Wasser
+			part({ Name = "Glass", Parent = pad, Size = Vector3.new(10, 8, 10), CFrame = pad.CFrame * CFrame.new(0, 4.5, 0), Color = Color3.fromRGB(200, 240, 255), Material = Enum.Material.Glass, Transparency = 0.8, CanCollide = false, CanQuery = false, CanTouch = false })
+			part({ Name = "Water", Parent = pad, Size = Vector3.new(9.4, 6.5, 9.4), CFrame = pad.CFrame * CFrame.new(0, 3.8, 0), Color = Color3.fromRGB(60, 170, 230), Material = Enum.Material.SmoothPlastic, Transparency = 0.7, CanCollide = false, CanQuery = false, CanTouch = false })
+			table.insert(pads, pad)
+			table.insert(padLabels, billboard(pad, "", UDim2.fromScale(8, 3.5), Vector3.new(0, 7, 0), Color3.new(1, 1, 1), 70))
+		end
+	end
+
+	local collect = part({ Name = "CollectPad", Parent = model, Size = Vector3.new(9, 0.6, 9), CFrame = CFrame.new(world(-28, 0.8, 7)), Color = Color3.fromRGB(60, 230, 90), Material = Enum.Material.Neon })
+	local collectLabel = billboard(collect, "$0", UDim2.fromScale(12, 3), Vector3.new(0, 4, 0), Color3.fromRGB(150, 255, 150))
+
+	local lock = part({
+		Name = "LockButton",
+		Parent = model,
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1, 7, 7),
+		CFrame = CFrame.new(world(28, 0.9, 7)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(240, 50, 50),
+		Material = Enum.Material.Neon,
+	})
+	local lockLabel = billboard(lock, "🔓 LOCK BASE", UDim2.fromScale(12, 3), Vector3.new(0, 4, 0), Color3.fromRGB(255, 130, 130))
+
+	local signAnchor = part({ Name = "Sign", Parent = model, Size = Vector3.one, CFrame = CFrame.new(world(0, WALL_H + 9, PLOT_D - 2)), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+	local signLabel = billboard(signAnchor, "Empty Base", UDim2.fromScale(44, 8), Vector3.zero, Color3.new(1, 1, 1), 250)
+
+	-- Steg vor der Basis in den See
+	part({ Name = "Dock", Size = Vector3.new(8, 1, LAKE_Z - 30), CFrame = CFrame.new(cx, 0, side * (30 + (LAKE_Z - 30) / 2)), Color = WOOD, Material = Enum.Material.WoodPlanks })
+	for _, dx in { -3.5, 3.5 } do
+		part({ Name = "Post", Size = Vector3.new(1, 6, 1), CFrame = CFrame.new(cx + dx, -1.5, side * 31), Color = WOOD:Lerp(Color3.new(0, 0, 0), 0.3), Material = Enum.Material.Wood })
+	end
+
+	return {
+		Index = index,
+		Model = model,
+		Side = side,
+		Pads = pads,
+		PadLabels = padLabels,
+		CollectPad = collect,
+		CollectLabel = collectLabel,
+		LockButton = lock,
+		LockLabel = lockLabel,
+		Barrier = barrier,
+		SignLabel = signLabel,
+		SpawnCFrame = CFrame.lookAt(world(0, 4, 8), Vector3.new(cx, 4, 0)),
+		Min = Vector2.new(cx - PLOT_W / 2, math.min(frontZ, backZ)),
+		Max = Vector2.new(cx + PLOT_W / 2, math.max(frontZ, backZ)),
+		EntranceOutside = Vector3.new(cx, 4, side * (PLOT_FRONT - 6)),
+	}
+end
+
+local function stand(name: string, title: string, position: Vector3, color: Color3, uiKey: string, promptText: string)
+	local base = part({ Name = name, Size = Vector3.new(12, 4, 6), CFrame = CFrame.new(position + Vector3.new(0, 2, 0)), Color = WOOD, Material = Enum.Material.WoodPlanks })
+	part({ Name = "Roof", Size = Vector3.new(14, 1, 8), CFrame = CFrame.new(position + Vector3.new(0, 10, 0)), Color = color, Material = Enum.Material.SmoothPlastic })
+	for _, dx in { -6, 6 } do
+		part({ Name = "Pole", Size = Vector3.new(0.8, 6, 0.8), CFrame = CFrame.new(position + Vector3.new(dx, 7, 0)), Color = WOOD })
+	end
+	billboard(base, title, UDim2.fromScale(18, 4), Vector3.new(0, 11, 0), color)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = promptText
+	prompt.ObjectText = title
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("OpensUi", uiKey)
+	prompt.Parent = base
+end
+
+function MapBuilder.Build(): MapInfo
+	for i = 1, Config.PlotCount do
+		pcall(function()
+			PhysicsService:RegisterCollisionGroup("Barrier" .. i)
+			PhysicsService:RegisterCollisionGroup("Owner" .. i)
+			PhysicsService:CollisionGroupSetCollidable("Barrier" .. i, "Owner" .. i, false)
+		end)
+	end
+
+	mapFolder = Instance.new("Folder")
+	mapFolder.Name = "Map"
+	mapFolder.Parent = Workspace
+
+	setupLighting()
+	setupTerrain()
+
+	-- Wiese rund um den See (Loch in der Mitte)
+	local grass = Color3.fromRGB(105, 195, 90)
+	part({ Name = "GroundN", Size = Vector3.new(760, 4, 220), CFrame = CFrame.new(-40, -2, LAKE_Z + 110), Color = grass, Material = Enum.Material.Grass })
+	part({ Name = "GroundS", Size = Vector3.new(760, 4, 220), CFrame = CFrame.new(-40, -2, -LAKE_Z - 110), Color = grass, Material = Enum.Material.Grass })
+	part({ Name = "GroundW", Size = Vector3.new(240, 4, LAKE_Z * 2), CFrame = CFrame.new(-LAKE_X - 120, -2, 0), Color = grass, Material = Enum.Material.Grass })
+	part({ Name = "GroundE", Size = Vector3.new(160, 4, LAKE_Z * 2), CFrame = CFrame.new(LAKE_X + 80, -2, 0), Color = grass, Material = Enum.Material.Grass })
+
+	-- Uferweg auf beiden Seiten
+	for _, side in { -1, 1 } do
+		part({ Name = "Boardwalk", Size = Vector3.new(LAKE_X * 2 + 60, 1, 13), CFrame = CFrame.new(-30, 0, side * (LAKE_Z + 6.5)), Color = WOOD, Material = Enum.Material.WoodPlanks })
+		zone("Shore", CFrame.new(0, 5, side * 47), Vector3.new(LAKE_X * 2, 16, 40))
+	end
+
+	-- Tiefsee-Steg und Abyss-Plattform
+	part({ Name = "DeepPier", Size = Vector3.new(170, 1, 12), CFrame = CFrame.new(-LAKE_X + 83, 0, 0), Color = WOOD:Lerp(Color3.fromRGB(60, 80, 140), 0.25), Material = Enum.Material.WoodPlanks })
+	for _, dz in { -6.5, 6.5 } do
+		part({ Name = "Rail", Size = Vector3.new(170, 1, 0.6), CFrame = CFrame.new(-LAKE_X + 83, 2.5, dz), Color = Color3.fromRGB(90, 200, 255), Material = Enum.Material.Neon })
+	end
+	zone("Deep", CFrame.new(-85, 5, 0), Vector3.new(130, 16, 20))
+	local gate = part({ Name = "DeepGate", Size = Vector3.new(2, 2, 16), CFrame = CFrame.new(-155, 14, 0), Color = Color3.fromRGB(60, 120, 255), Material = Enum.Material.Neon })
+	for _, dz in { -8, 8 } do
+		part({ Name = "GatePillar", Size = Vector3.new(2, 14, 2), CFrame = CFrame.new(-155, 7, dz), Color = Color3.fromRGB(60, 120, 255), Material = Enum.Material.Neon })
+	end
+	billboard(gate, "🌊 DEEP PIER  (Rebirth " .. Config.Zones.Deep.Rebirths .. "+)  x" .. Config.Zones.Deep.Luck .. " luck", UDim2.fromScale(40, 4), Vector3.new(0, 4, 0), Color3.fromRGB(150, 200, 255))
+
+	local abyss = part({
+		Name = "AbyssPlatform",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1, 40, 40),
+		CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(45, 30, 80),
+		Material = Enum.Material.Slate,
+	})
+	part({ Name = "AbyssRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 41, 41), CFrame = CFrame.new(0, 0.4, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(170, 80, 255), Material = Enum.Material.Neon, CanCollide = false })
+	billboard(abyss, "🌀 ABYSS  (Rebirth " .. Config.Zones.Abyss.Rebirths .. "+)  x" .. Config.Zones.Abyss.Luck .. " luck", UDim2.fromScale(40, 4), Vector3.new(0, 14, 0), Color3.fromRGB(210, 160, 255))
+	zone("Abyss", CFrame.new(0, 5, 0), Vector3.new(42, 16, 42))
+
+	-- Spawn-Platz
+	local plazaX = -LAKE_X - 50
+	part({ Name = "Plaza", Size = Vector3.new(70, 1, 70), CFrame = CFrame.new(plazaX, 0, 0), Color = Color3.fromRGB(225, 215, 190), Material = Enum.Material.Cobblestone })
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "Spawn"
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(14, 1, 14)
+	spawn.CFrame = CFrame.new(plazaX - 10, 0.6, 0)
+	spawn.Color = Color3.fromRGB(80, 180, 255)
+	spawn.Material = Enum.Material.Neon
+	spawn.Duration = 0
+	spawn.Parent = mapFolder
+	local title = part({ Name = "Title", Size = Vector3.one, CFrame = CFrame.new(plazaX, 34, 0), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+	billboard(title, "🎣 " .. string.upper(Config.GameName) .. " 🎣", UDim2.fromScale(70, 11), Vector3.zero, Color3.fromRGB(255, 230, 90), 400)
+
+	stand("RodShop", "🎣 ROD SHOP", Vector3.new(plazaX + 18, 0.5, -24), Color3.fromRGB(255, 170, 40), "Shop", "Browse rods")
+	stand("FishMarket", "🐟 FISH MARKET", Vector3.new(plazaX + 18, 0.5, 24), Color3.fromRGB(60, 200, 255), "Bag", "Sell fish")
+	stand("RewardsStand", "🎁 REWARDS & CODES", Vector3.new(plazaX - 22, 0.5, -24), Color3.fromRGB(255, 90, 180), "Rewards", "Open")
+
+	-- Ranglisten-Tafeln
+	local boards: { [string]: BasePart } = {}
+	local boardDefs = { { "Earned", -26 }, { "Rebirths", 0 }, { "Caught", 26 } }
+	for _, b in boardDefs do
+		local board = part({
+			Name = "Leaderboard_" .. b[1],
+			Size = Vector3.new(1, 18, 22),
+			CFrame = CFrame.new(plazaX - 34, 10, b[2] :: number),
+			Color = Color3.fromRGB(30, 35, 50),
+			Material = Enum.Material.SmoothPlastic,
+		})
+		boards[b[1] :: string] = board
+	end
+
+	-- Basen
+	local plots: { PlotInfo } = {}
+	local index = 0
+	for _, side in { 1, -1 } do
+		for _, cx in PLOT_XS do
+			index += 1
+			if index > Config.PlotCount then
+				break
+			end
+			table.insert(plots, buildPlot(index, cx, side))
+		end
+	end
+
+	-- Bäume außen herum
+	local rng = Random.new(7)
+	for _ = 1, 45 do
+		local x = rng:NextNumber(-380, 300)
+		local zSide = if rng:NextNumber() < 0.5 then -1 else 1
+		tree(Vector3.new(x, 0, zSide * rng:NextNumber(165, 250)), rng:NextNumber(0.8, 1.5), rng)
+	end
+
+	return { Plots = plots, Leaderboards = boards }
+end
+
+return MapBuilder
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="17">
+        <Properties>
+          <string name="Name">MonetizationService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Robux: Gamepasses prüfen und Developer Products ausliefern (ProcessReceipt).
+
+local Players = game:GetService("Players")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local Data = require(script.Parent.Data)
+local State = require(script.Parent.State)
+local Remotes = require(script.Parent.Remotes)
+local BaseService = require(script.Parent.BaseService)
+local ShopService = require(script.Parent.ShopService)
+
+local MonetizationService = {}
+
+local GOLD = Color3.fromRGB(255, 210, 70)
+
+local passKeyById: { [number]: string } = {}
+for key, id in Config.ProductIds.GamePasses do
+	if id > 0 then
+		passKeyById[id] = key
+	end
+end
+local productKeyById: { [number]: string } = {}
+for key, id in Config.ProductIds.DevProducts do
+	if id > 0 then
+		productKeyById[id] = key
+	end
+end
+
+local function applyPass(player: Player, key: string)
+	local rt = State.Get(player)
+	local profile = Data.Get(player)
+	if not rt or not profile then
+		return
+	end
+	rt.Passes[key] = true
+	if key == "MythicRod" then
+		profile.Rods.mythic = true
+		profile.Rod = "mythic"
+		ShopService.GiveRodTool(player)
+	elseif key == "BigAquarium" then
+		BaseService.Refresh(player)
+	elseif key == "VIP" then
+		player:SetAttribute("VIP", true)
+	end
+	BaseService.Refresh(player)
+	State.MarkDirty(player)
+end
+
+function MonetizationService.LoadPasses(player: Player)
+	for key, id in Config.ProductIds.GamePasses do
+		if id > 0 then
+			local ok, owns = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
+			end)
+			if ok and owns then
+				applyPass(player, key)
+			end
+		end
+	end
+end
+
+-- Liefert ein Developer Product aus. true = erfolgreich.
+local function grantProduct(player: Player, key: string): boolean
+	local profile = Data.Get(player)
+	local rt = State.Get(player)
+	if not profile or not rt then
+		return false
+	end
+	local pack = Config.CashPack[key]
+	if pack then
+		local amount = math.max(pack.Min * (1 + profile.Rebirths), rt.Income * 60 * pack.Minutes)
+		amount = math.floor(amount)
+		State.AddCash(player, amount, false)
+		Remotes.NotifyPlayer(player, "💵 +" .. Format.Cash(amount) .. " – thanks for your support!", GOLD)
+		return true
+	elseif key == "ServerLuck" then
+		local now = os.time()
+		local current = Workspace:GetAttribute("ServerLuckEnds")
+		local base = if type(current) == "number" and current > now then current else now
+		Workspace:SetAttribute("ServerLuckEnds", base + Config.Luck.ServerLuckMinutes * 60)
+		Remotes.NotifyAll("🌟 " .. player.DisplayName .. " activated 2x SERVER LUCK for everyone!", GOLD)
+		for _, p in Players:GetPlayers() do
+			State.MarkDirty(p)
+		end
+		return true
+	elseif key == "PersonalLuck" then
+		State.AddLuckMinutes(profile, Config.Luck.PersonalPotionMinutes)
+		State.MarkDirty(player)
+		Remotes.NotifyPlayer(player, "🧪 Luck potion active!", GOLD)
+		return true
+	elseif key == "MysteryBait" then
+		profile.MysteryBait += 1
+		State.MarkDirty(player)
+		Remotes.NotifyPlayer(player, "🎁 Mystery Bait added – your next catch is Epic or better!", GOLD)
+		return true
+	end
+	return false
+end
+
+local function processReceipt(info: any): Enum.ProductPurchaseDecision
+	local player = Players:GetPlayerByUserId(info.PlayerId)
+	if not player then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local profile = Data.Get(player)
+	if not profile then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local purchaseId = tostring(info.PurchaseId)
+	if Data.HasReceipt(profile, purchaseId) then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	local key = productKeyById[info.ProductId]
+	if not key then
+		warn("[Monetization] Unbekanntes Produkt", info.ProductId)
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local ok, granted = pcall(grantProduct, player, key)
+	if not ok or not granted then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	Data.AddReceipt(profile, purchaseId)
+	task.spawn(Data.Save, player)
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+function MonetizationService.Init()
+	MarketplaceService.ProcessReceipt = processReceipt
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+		if purchased and passKeyById[passId] then
+			applyPass(player, passKeyById[passId])
+			Remotes.NotifyPlayer(player, "✅ Game pass unlocked! Thank you!", GOLD)
+		end
+	end)
+end
+
+return MonetizationService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="18">
+        <Properties>
+          <string name="Name">Remotes</string>
+          <string name="Source"><![CDATA[--!strict
+-- Legt alle Remotes an. Client findet sie unter ReplicatedStorage.Remotes.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local folder = Instance.new("Folder")
+folder.Name = "Remotes"
+
+local function event(name: string): RemoteEvent
+	local e = Instance.new("RemoteEvent")
+	e.Name = name
+	e.Parent = folder
+	return e
+end
+
+local function func(name: string): RemoteFunction
+	local f = Instance.new("RemoteFunction")
+	f.Name = name
+	f.Parent = folder
+	return f
+end
+
+local Remotes = {
+	Sync = event("Sync"), -- Server -> Client: kompletter Spielstand
+	Notify = event("Notify"), -- Server -> Client: (text, color?)
+	BigCatch = event("BigCatch"), -- Server -> alle: (playerName, fishName, rarity)
+	Cast = func("Cast"), -- (power) -> result
+	CatchResult = func("CatchResult"), -- (token, success) -> item?
+	BagAction = func("BagAction"), -- (action, uid?) -> ok, message
+	BuyRod = func("BuyRod"),
+	EquipRod = func("EquipRod"),
+	Rebirth = func("Rebirth"),
+	Redeem = func("Redeem"),
+	ClaimDaily = func("ClaimDaily"),
+	ClaimPlaytime = func("ClaimPlaytime"),
+	TutorialDone = event("TutorialDone"),
+}
+
+folder.Parent = ReplicatedStorage
+
+function Remotes.NotifyPlayer(player: Player, text: string, color: Color3?)
+	Remotes.Notify:FireClient(player, text, color)
+end
+
+function Remotes.NotifyAll(text: string, color: Color3?)
+	Remotes.Notify:FireAllClients(text, color)
+end
+
+return Remotes
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="19">
+        <Properties>
+          <string name="Name">RewardService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Belohnungen: Codes, tägliche Serie, Spielzeit-Geschenke, Freunde-Bonus und Einladungen.
+
+local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local Data = require(script.Parent.Data)
+local State = require(script.Parent.State)
+local Remotes = require(script.Parent.Remotes)
+local ShopService = require(script.Parent.ShopService)
+
+local RewardService = {}
+
+local PINK = Color3.fromRGB(255, 140, 210)
+
+local referralStore: DataStore? = nil
+pcall(function()
+	referralStore = DataStoreService:GetDataStore(Config.DataStoreName .. "_Referrals")
+end)
+
+export type Reward = { Cash: number?, Rod: string?, LuckMinutes: number?, MysteryBait: number? }
+
+-- Gibt eine Belohnung und liefert einen kurzen Text dazu
+function RewardService.Grant(player: Player, reward: Reward, scaleCash: boolean?): string
+	local profile = Data.Get(player)
+	if not profile then
+		return ""
+	end
+	local parts = {}
+	if reward.Cash then
+		local amount = reward.Cash
+		if scaleCash then
+			amount *= 1 + profile.Rebirths
+		end
+		State.AddCash(player, amount, false)
+		table.insert(parts, Format.Cash(amount))
+	end
+	if reward.Rod and Config.RodById[reward.Rod] then
+		local isNew = not profile.Rods[reward.Rod]
+		profile.Rods[reward.Rod] = true
+		if isNew then
+			profile.Rod = reward.Rod
+			ShopService.GiveRodTool(player)
+		end
+		table.insert(parts, Config.RodById[reward.Rod].Name)
+	end
+	if reward.LuckMinutes then
+		State.AddLuckMinutes(profile, reward.LuckMinutes)
+		table.insert(parts, string.format("%dx Luck for %d min", Config.Luck.PersonalPotion, reward.LuckMinutes))
+	end
+	if reward.MysteryBait then
+		profile.MysteryBait += reward.MysteryBait
+		table.insert(parts, reward.MysteryBait .. "x Mystery Bait")
+	end
+	State.MarkDirty(player)
+	return table.concat(parts, " + ")
+end
+
+------------------------------------------------------------------------
+-- Codes
+------------------------------------------------------------------------
+local function redeem(player: Player, raw: any): (boolean, string)
+	local profile = Data.Get(player)
+	if not profile or type(raw) ~= "string" then
+		return false, "Invalid code"
+	end
+	local code = string.upper((string.gsub(raw, "%s", "")))
+	if #code == 0 or #code > 30 then
+		return false, "Invalid code"
+	end
+	local def = Config.Codes[code]
+	if not def then
+		return false, "Code not found 😕"
+	end
+	if def.Expires and os.time() > def.Expires then
+		return false, "This code has expired"
+	end
+	if profile.Codes[code] then
+		return false, "You already used this code"
+	end
+	profile.Codes[code] = true
+	local text = RewardService.Grant(player, def, false)
+	return true, "🎉 Code redeemed: " .. text
+end
+
+------------------------------------------------------------------------
+-- Tägliche Belohnung
+------------------------------------------------------------------------
+local function today(): number
+	return math.floor(os.time() / 86400)
+end
+
+local function claimDaily(player: Player): (boolean, string)
+	local profile = Data.Get(player)
+	if not profile then
+		return false, "Loading..."
+	end
+	local day = today()
+	if profile.DailyDay == day then
+		return false, "Come back tomorrow!"
+	end
+	if profile.DailyDay == day - 1 then
+		profile.DailyStreak += 1
+	else
+		profile.DailyStreak = 1
+	end
+	profile.DailyDay = day
+	local reward = Config.DailyRewards[((profile.DailyStreak - 1) % #Config.DailyRewards) + 1]
+	local text = RewardService.Grant(player, reward, true)
+	return true, "📅 Day " .. profile.DailyStreak .. ": " .. text
+end
+
+------------------------------------------------------------------------
+-- Spielzeit-Geschenke
+------------------------------------------------------------------------
+local function claimPlaytime(player: Player, index: any): (boolean, string)
+	local rt = State.Get(player)
+	if not rt or type(index) ~= "number" then
+		return false, "Invalid"
+	end
+	local reward = Config.PlaytimeRewards[index]
+	if not reward then
+		return false, "Invalid"
+	end
+	if rt.PlaytimeClaimed[tostring(index)] then
+		return false, "Already claimed"
+	end
+	if os.time() - rt.SessionStart < reward.Minutes * 60 then
+		return false, "Not ready yet"
+	end
+	rt.PlaytimeClaimed[tostring(index)] = true
+	local text = RewardService.Grant(player, reward, true)
+	return true, "🎁 Gift: " .. text
+end
+
+------------------------------------------------------------------------
+-- Freunde im Server
+------------------------------------------------------------------------
+local friendCache: { [string]: boolean } = {}
+
+local function areFriends(a: Player, b: Player): boolean
+	local key = if a.UserId < b.UserId then a.UserId .. "_" .. b.UserId else b.UserId .. "_" .. a.UserId
+	local cached = friendCache[key]
+	if cached ~= nil then
+		return cached
+	end
+	local ok, result = pcall(function()
+		return a:IsFriendsWith(b.UserId)
+	end)
+	local value = ok and result == true
+	friendCache[key] = value
+	return value
+end
+
+function RewardService.RecomputeFriends()
+	local list = Players:GetPlayers()
+	for _, p in list do
+		local rt = State.Get(p)
+		if rt then
+			local count = 0
+			for _, other in list do
+				if other ~= p and areFriends(p, other) then
+					count += 1
+				end
+			end
+			local boost = math.min(count * Config.Friends.BoostPerFriend, Config.Friends.MaxBoost)
+			if rt.FriendBoost ~= boost then
+				rt.FriendBoost = boost
+				State.MarkDirty(p)
+				if boost > 0 then
+					Remotes.NotifyPlayer(p, string.format("👫 Friend boost: +%d%% cash & luck", math.floor(boost * 100 + 0.5)), PINK)
+				end
+			end
+		end
+	end
+end
+
+------------------------------------------------------------------------
+-- Einladungen (Roblox-Referral-System: GetJoinData().ReferredByPlayerId)
+------------------------------------------------------------------------
+local function referralKey(userId: number): string
+	return "r_" .. userId
+end
+
+local function checkInviterRewards(player: Player)
+	local profile = Data.Get(player)
+	if not profile or not referralStore or profile.NoSave then
+		return
+	end
+	local activeStore = referralStore :: DataStore
+	local ok, count = pcall(function()
+		return activeStore:GetAsync(referralKey(player.UserId))
+	end)
+	if not ok or type(count) ~= "number" then
+		return
+	end
+	local newOnes = count - profile.ReferralsClaimed
+	if newOnes <= 0 then
+		return
+	end
+	profile.ReferralsClaimed = count
+	local text = RewardService.Grant(player, {
+		Cash = Config.Friends.ReferralInviterCash * newOnes,
+		MysteryBait = newOnes,
+		Rod = if count >= Config.Friends.ReferralRodAt then "friend" else nil,
+	}, true)
+	Remotes.NotifyPlayer(player, "💌 " .. newOnes .. " friend(s) joined from your invite! " .. text, PINK)
+end
+
+local function handleInvitee(player: Player)
+	local profile = Data.Get(player)
+	if not profile or profile.ReferredBy ~= 0 or not Data.IsNew(profile) then
+		return
+	end
+	local ok, joinData = pcall(function()
+		return player:GetJoinData()
+	end)
+	if not ok or type(joinData) ~= "table" then
+		return
+	end
+	local inviter = joinData.ReferredByPlayerId
+	if type(inviter) ~= "number" or inviter == 0 or inviter == player.UserId then
+		return
+	end
+	profile.ReferredBy = inviter
+	local text = RewardService.Grant(player, { Cash = Config.Friends.ReferralInviteeCash }, false)
+	Remotes.NotifyPlayer(player, "💌 Welcome! Your friend invited you: " .. text, PINK)
+	if referralStore and not profile.NoSave then
+		local activeStore = referralStore :: DataStore
+		task.spawn(function()
+			pcall(function()
+				activeStore:UpdateAsync(referralKey(inviter), function(old)
+					return (if type(old) == "number" then old else 0) + 1
+				end)
+			end)
+			local inviterPlayer = Players:GetPlayerByUserId(inviter)
+			if inviterPlayer then
+				checkInviterRewards(inviterPlayer)
+			end
+		end)
+	end
+end
+
+function RewardService.OnJoin(player: Player)
+	handleInvitee(player)
+	task.spawn(checkInviterRewards, player)
+	RewardService.RecomputeFriends()
+end
+
+function RewardService.Init()
+	Remotes.Redeem.OnServerInvoke = redeem
+	Remotes.ClaimDaily.OnServerInvoke = claimDaily
+	Remotes.ClaimPlaytime.OnServerInvoke = claimPlaytime
+	Players.PlayerRemoving:Connect(function()
+		task.defer(RewardService.RecomputeFriends)
+	end)
+	-- Einladungs-Belohnungen regelmäßig prüfen (Freund kann in anderem Server sein)
+	task.spawn(function()
+		while true do
+			task.wait(180)
+			for _, p in Players:GetPlayers() do
+				task.spawn(checkInviterRewards, p)
+			end
+		end
+	end)
+end
+
+return RewardService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="20">
+        <Properties>
+          <string name="Name">ShopService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Ruten-Shop, Angel-Werkzeug, Inventar-Aktionen (platzieren, verkaufen, favorisieren) und Rebirth.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
+local Data = require(script.Parent.Data)
+local State = require(script.Parent.State)
+local Remotes = require(script.Parent.Remotes)
+local BaseService = require(script.Parent.BaseService)
+
+local ShopService = {}
+
+local TOOL_NAME = "Fishing Rod"
+
+-- Baut die Angel als Tool aus Parts
+function ShopService.GiveRodTool(player: Player)
+	local profile = Data.Get(player)
+	if not profile then
+		return
+	end
+	local rod = Config.RodById[profile.Rod] or Config.RodById.twig
+	for _, container in { player:FindFirstChild("Backpack"), player.Character, player:FindFirstChild("StarterGear") } do
+		if container then
+			local old = container:FindFirstChild(TOOL_NAME)
+			if old then
+				old:Destroy()
+			end
+		end
+	end
+	local tool = Instance.new("Tool")
+	tool.Name = TOOL_NAME
+	tool.ToolTip = rod.Name
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	tool:SetAttribute("RodId", rod.Id)
+	-- Hand hält das hintere Ende, die Rute zeigt nach vorn und leicht nach oben
+	tool.Grip = CFrame.new(0, 0, -3.2) * CFrame.Angles(math.rad(-20), 0, 0)
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.3, 0.3, 7)
+	handle.Color = rod.Color
+	handle.Material = if rod.Id == "golden" or rod.Id == "mythic" then Enum.Material.Foil else Enum.Material.SmoothPlastic
+	handle.CanCollide = false
+	handle.Massless = true
+	handle.Parent = tool
+
+	local reel = Instance.new("Part")
+	reel.Name = "Reel"
+	reel.Shape = Enum.PartType.Cylinder
+	reel.Size = Vector3.new(0.4, 0.8, 0.8)
+	reel.Color = Color3.fromRGB(60, 60, 70)
+	reel.Material = Enum.Material.Metal
+	reel.CanCollide = false
+	reel.Massless = true
+	reel.CFrame = handle.CFrame * CFrame.new(0.4, -0.2, -2.4)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = handle
+	w.Part1 = reel
+	w.Parent = reel
+	reel.Parent = tool
+
+	local tip = Instance.new("Attachment")
+	tip.Name = "Tip"
+	tip.Position = Vector3.new(0, 0, 3.45)
+	tip.Parent = handle
+
+	tool.Parent = player:FindFirstChild("Backpack")
+end
+
+local function findBag(profile: Data.Profile, uid: any): (number?, FishLogic.Item?)
+	if type(uid) ~= "string" then
+		return nil, nil
+	end
+	for i, it in profile.Bag do
+		if it.Uid == uid then
+			return i, it
+		end
+	end
+	return nil, nil
+end
+
+local function bagAction(player: Player, action: any, uid: any): (boolean, string)
+	local profile = Data.Get(player)
+	if not profile then
+		return false, "Loading..."
+	end
+	if action == "Place" then
+		return BaseService.PlaceFromBag(player, uid)
+	elseif action == "Sell" then
+		local i, item = findBag(profile, uid)
+		if not i or not item then
+			return false, "Fish not found"
+		end
+		table.remove(profile.Bag, i)
+		local value = FishLogic.Value(item)
+		State.AddCash(player, value, true)
+		return true, "Sold for " .. Format.Cash(value)
+	elseif action == "Fav" then
+		local _, item = findBag(profile, uid)
+		if not item then
+			return false, "Fish not found"
+		end
+		item.Fav = not item.Fav
+		State.MarkDirty(player)
+		return true, if item.Fav then "⭐ Favorited (won't be sold by Sell All)" else "Unfavorited"
+	elseif action == "SellAll" then
+		local total = 0
+		local count = 0
+		local keep = {}
+		for _, item in profile.Bag do
+			if item.Fav then
+				table.insert(keep, item)
+			else
+				total += FishLogic.Value(item)
+				count += 1
+			end
+		end
+		if count == 0 then
+			return false, "Nothing to sell"
+		end
+		profile.Bag = keep
+		State.AddCash(player, total, true)
+		return true, string.format("Sold %d fish for %s", count, Format.Cash(total))
+	end
+	return false, "Unknown action"
+end
+
+local function buyRod(player: Player, rodId: any): (boolean, string)
+	local profile = Data.Get(player)
+	local rod = if type(rodId) == "string" then Config.RodById[rodId] else nil
+	if not profile or not rod then
+		return false, "Unknown rod"
+	end
+	if profile.Rods[rod.Id] then
+		return false, "You already own this rod"
+	end
+	if rod.Source ~= "Shop" or rod.Price == nil then
+		return false, "This rod can't be bought with cash"
+	end
+	local price = rod.Price :: number
+	if profile.Cash < price then
+		return false, "Not enough cash!"
+	end
+	profile.Cash -= price
+	profile.Rods[rod.Id] = true
+	profile.Rod = rod.Id
+	ShopService.GiveRodTool(player)
+	State.MarkDirty(player)
+	return true, "Bought " .. rod.Name .. "! 🎣"
+end
+
+local function equipRod(player: Player, rodId: any): (boolean, string)
+	local profile = Data.Get(player)
+	if not profile or type(rodId) ~= "string" or not profile.Rods[rodId] then
+		return false, "You don't own this rod"
+	end
+	profile.Rod = rodId
+	ShopService.GiveRodTool(player)
+	State.MarkDirty(player)
+	return true, "Equipped " .. Config.RodById[rodId].Name
+end
+
+local function rebirth(player: Player): (boolean, string)
+	local profile = Data.Get(player)
+	if not profile then
+		return false, "Loading..."
+	end
+	local cost = FishLogic.RebirthCost(profile.Rebirths)
+	if profile.Cash < cost then
+		return false, "You need " .. Format.Cash(cost) .. " to rebirth"
+	end
+	profile.Rebirths += 1
+	profile.Cash = Config.StartCash
+	profile.Stored = 0
+	profile.Bag = {}
+	BaseService.ClearTanks(player)
+	State.MarkDirty(player)
+	Remotes.NotifyAll("♻️ " .. player.DisplayName .. " reached Rebirth " .. profile.Rebirths .. "!", Color3.fromRGB(200, 140, 255))
+	return true, "Rebirth complete! Your cash multiplier is now x" .. string.format("%.1f", 1 + Config.Rebirth.CashBonus * profile.Rebirths)
+end
+
+function ShopService.Init()
+	Remotes.BagAction.OnServerInvoke = bagAction
+	Remotes.BuyRod.OnServerInvoke = buyRod
+	Remotes.EquipRod.OnServerInvoke = equipRod
+	Remotes.Rebirth.OnServerInvoke = rebirth
+end
+
+return ShopService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="21">
+        <Properties>
+          <string name="Name">State</string>
+          <string name="Source"><![CDATA[--!strict
+-- Laufzeit-Zustand pro Spieler (nicht gespeichert) + Hilfen für Geld, Glück, Sync.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
+local Data = require(script.Parent.Data)
+local Remotes = require(script.Parent.Remotes)
+
+export type Runtime = {
+	Passes: { [string]: boolean },
+	FriendBoost: number,
+	SessionStart: number,
+	PlaytimeClaimed: { [string]: boolean },
+	PlotIndex: number?,
+	Income: number,
+	Dirty: boolean,
+	Carrying: boolean,
+}
+
+local State = {}
+
+local runtimes: { [Player]: Runtime } = {}
+
+function State.Init(player: Player): Runtime
+	local rt: Runtime = {
+		Passes = {},
+		FriendBoost = 0,
+		SessionStart = os.time(),
+		PlaytimeClaimed = {},
+		PlotIndex = nil,
+		Income = 0,
+		Dirty = true,
+		Carrying = false,
+	}
+	runtimes[player] = rt
+	return rt
+end
+
+function State.Get(player: Player): Runtime?
+	return runtimes[player]
+end
+
+function State.Remove(player: Player)
+	runtimes[player] = nil
+end
+
+function State.HasPass(player: Player, key: string): boolean
+	local rt = runtimes[player]
+	return rt ~= nil and rt.Passes[key] == true
+end
+
+function State.IndexCount(profile: Data.Profile): number
+	local n = 0
+	for _ in profile.Index do
+		n += 1
+	end
+	return n
+end
+
+-- Gesamt-Multiplikator für Einkommen
+function State.CashMult(player: Player, profile: Data.Profile): number
+	local rt = runtimes[player]
+	local mult = 1 + Config.Rebirth.CashBonus * profile.Rebirths
+	mult *= 1 + Config.IndexBonusPerFish * State.IndexCount(profile)
+	if rt then
+		if rt.Passes.DoubleCash then
+			mult *= 2
+		end
+		if rt.Passes.VIP then
+			mult *= 1.5
+		end
+		mult *= 1 + rt.FriendBoost
+	end
+	return mult
+end
+
+function State.ActiveEvent(): any
+	local id = Workspace:GetAttribute("EventId")
+	local ends = Workspace:GetAttribute("EventEnds")
+	if type(id) == "string" and id ~= "" and type(ends) == "number" and os.time() < ends then
+		for _, e in Config.Events.List do
+			if e.Id == id then
+				return e
+			end
+		end
+	end
+	return nil
+end
+
+-- Gesamt-Glück (ohne Zone)
+function State.Luck(player: Player, profile: Data.Profile): number
+	local rt = runtimes[player]
+	local rod = Config.RodById[profile.Rod] or Config.RodById.twig
+	local luck = rod.Luck
+	if rt then
+		if rt.Passes.VIP then
+			luck *= Config.Luck.VIP
+		end
+		if rt.Passes.LuckyAngler then
+			luck *= Config.Luck.LuckyAngler
+		end
+		luck *= 1 + rt.FriendBoost
+	end
+	if os.time() < profile.LuckUntil then
+		luck *= Config.Luck.PersonalPotion
+	end
+	local serverLuckEnds = Workspace:GetAttribute("ServerLuckEnds")
+	if type(serverLuckEnds) == "number" and os.time() < serverLuckEnds then
+		luck *= Config.Luck.ServerLuck
+	end
+	local event = State.ActiveEvent()
+	if event then
+		luck *= event.Luck
+	end
+	return luck
+end
+
+function State.AddCash(player: Player, amount: number, earned: boolean?)
+	local profile = Data.Get(player)
+	if not profile then
+		return
+	end
+	profile.Cash += amount
+	if earned and amount > 0 then
+		profile.TotalEarned += amount
+	end
+	State.MarkDirty(player)
+end
+
+function State.AddLuckMinutes(profile: Data.Profile, minutes: number)
+	local now = os.time()
+	profile.LuckUntil = math.max(profile.LuckUntil, now) + minutes * 60
+end
+
+function State.MarkDirty(player: Player)
+	local rt = runtimes[player]
+	if rt then
+		rt.Dirty = true
+	end
+end
+
+function State.TankSlots(player: Player, profile: Data.Profile): number
+	return FishLogic.TankSlots(profile.Rebirths, State.HasPass(player, "BigAquarium"))
+end
+
+local function leaderstats(player: Player, profile: Data.Profile)
+	local ls = player:FindFirstChild("leaderstats")
+	if not ls then
+		return
+	end
+	local cash = ls:FindFirstChild("Cash") :: StringValue?
+	if cash then
+		cash.Value = Format.Cash(profile.Cash)
+	end
+	local reb = ls:FindFirstChild("Rebirths") :: IntValue?
+	if reb then
+		reb.Value = profile.Rebirths
+	end
+end
+
+function State.CreateLeaderstats(player: Player)
+	local ls = Instance.new("Folder")
+	ls.Name = "leaderstats"
+	local cash = Instance.new("StringValue")
+	cash.Name = "Cash"
+	cash.Parent = ls
+	local reb = Instance.new("IntValue")
+	reb.Name = "Rebirths"
+	reb.Parent = ls
+	ls.Parent = player
+end
+
+function State.Snapshot(player: Player): any
+	local profile = Data.Get(player)
+	local rt = runtimes[player]
+	if not profile or not rt then
+		return nil
+	end
+	return {
+		Cash = profile.Cash,
+		Stored = profile.Stored,
+		Income = rt.Income,
+		Rebirths = profile.Rebirths,
+		Bag = profile.Bag,
+		TankSlots = State.TankSlots(player, profile),
+		TanksUsed = (function()
+			local n = 0
+			for _ in profile.Tanks do
+				n += 1
+			end
+			return n
+		end)(),
+		Rods = profile.Rods,
+		Rod = profile.Rod,
+		Index = profile.Index,
+		DailyDay = profile.DailyDay,
+		DailyStreak = profile.DailyStreak,
+		MysteryBait = profile.MysteryBait,
+		LuckUntil = profile.LuckUntil,
+		Caught = profile.Caught,
+		Passes = rt.Passes,
+		FriendBoost = rt.FriendBoost,
+		SessionStart = rt.SessionStart,
+		PlaytimeClaimed = rt.PlaytimeClaimed,
+		ReferralsClaimed = profile.ReferralsClaimed,
+		Luck = State.Luck(player, profile),
+		CashMult = State.CashMult(player, profile),
+		CodesUsed = profile.Codes,
+		ServerTime = os.time(),
+		NoSave = profile.NoSave == true,
+		TutorialDone = profile.TutorialDone,
+		TotalEarned = profile.TotalEarned,
+	}
+end
+
+-- Sammelt Änderungen und schickt höchstens 5x pro Sekunde
+local accumulator = 0
+RunService.Heartbeat:Connect(function(dt)
+	accumulator += dt
+	if accumulator < 0.2 then
+		return
+	end
+	accumulator = 0
+	for player, rt in runtimes do
+		if rt.Dirty and player.Parent == Players then
+			rt.Dirty = false
+			local profile = Data.Get(player)
+			if profile then
+				leaderstats(player, profile)
+				Remotes.Sync:FireClient(player, State.Snapshot(player))
+			end
+		end
+	end
+end)
+
+return State
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="SoundService" referent="22">
+    <Properties>
+      <string name="Name">SoundService</string>
+      <bool name="RespectFilteringEnabled">true</bool>
+    </Properties>
+  </Item>
+  <Item class="StarterPlayer" referent="23">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="24">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="Folder" referent="25">
+        <Properties>
+          <string name="Name">Client</string>
+        </Properties>
+        <Item class="ModuleScript" referent="26">
+          <Properties>
+            <string name="Name">Fishing</string>
+            <string name="Source"><![CDATA[--!strict
+-- Angeln auf dem Client: Kraft aufladen, Auswerfen, Biss, Kurbel-Minispiel, Fang-Anzeige.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
+local FishModel = require(ReplicatedStorage.Shared.FishModel)
+local Ui = require(script.Parent.Ui)
+
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local CastRemote = Remotes:WaitForChild("Cast") :: RemoteFunction
+local ResultRemote = Remotes:WaitForChild("CatchResult") :: RemoteFunction
+
+local player = Players.LocalPlayer
+
+local Fishing = {}
+
+type Notify = (string, Color3?) -> ()
+
+local state = "idle" -- idle | charging | waiting | reeling
+local holding = false
+local power = 0
+local chargeStart = 0
+local notify: Notify = function(_text: string, _color: Color3?) end
+
+local gui: ScreenGui
+local powerFrame: Frame
+local powerFill: Frame
+local reelFrame: Frame
+local zoneFrame: Frame
+local fishIcon: TextLabel
+local progressFill: Frame
+local hintLabel: TextLabel
+local catchCard: Frame
+
+local bobber: Part? = nil
+local beam: Beam? = nil
+
+local function currentTool(): Tool?
+	local char = player.Character
+	if not char then
+		return nil
+	end
+	local tool = char:FindFirstChildOfClass("Tool")
+	if tool and tool.Name == "Fishing Rod" then
+		return tool
+	end
+	return nil
+end
+
+local function rootPart(): BasePart?
+	local char = player.Character
+	return if char then char:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+end
+
+local function cleanupLine()
+	if beam then
+		beam:Destroy()
+		beam = nil
+	end
+	if bobber then
+		bobber:Destroy()
+		bobber = nil
+	end
+end
+
+local function makeLine(target: Vector3)
+	cleanupLine()
+	local tool = currentTool()
+	local handle = if tool then tool:FindFirstChild("Handle") else nil
+	local tip = if handle then handle:FindFirstChild("Tip") :: Attachment? else nil
+	local b = Instance.new("Part")
+	b.Name = "Bobber"
+	b.Shape = Enum.PartType.Ball
+	b.Size = Vector3.new(0.9, 0.9, 0.9)
+	b.Color = Color3.fromRGB(255, 60, 60)
+	b.Material = Enum.Material.SmoothPlastic
+	b.Anchored = true
+	b.CanCollide = false
+	b.CanQuery = false
+	b.CanTouch = false
+	b.CFrame = if tip then tip.WorldCFrame else CFrame.new(target)
+	b.Parent = Workspace
+	local att = Instance.new("Attachment")
+	att.Parent = b
+	if tip then
+		local bm = Instance.new("Beam")
+		bm.Attachment0 = tip
+		bm.Attachment1 = att
+		bm.Width0 = 0.06
+		bm.Width1 = 0.06
+		bm.Color = ColorSequence.new(Color3.fromRGB(240, 240, 240))
+		bm.FaceCamera = true
+		bm.CurveSize0 = 2
+		bm.Parent = b
+		beam = bm
+	end
+	bobber = b
+	TweenService:Create(b, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = CFrame.new(target) }):Play()
+end
+
+------------------------------------------------------------------------
+-- Oberfläche
+------------------------------------------------------------------------
+local function buildUi(parent: ScreenGui)
+	gui = parent
+	powerFrame = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -150), Size = UDim2.fromOffset(260, 26), BackgroundColor3 = Color3.fromRGB(20, 25, 45), Visible = false, Parent = gui })
+	Ui.corner(13).Parent = powerFrame
+	Ui.stroke(3).Parent = powerFrame
+	powerFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.Colors.Green, Parent = powerFrame })
+	Ui.corner(13).Parent = powerFill
+	Ui.label({ Text = "POWER – release to cast!", Size = UDim2.new(1, 0, 0, 22), Position = UDim2.new(0, 0, 0, -26), Parent = powerFrame })
+
+	reelFrame = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.new(0.5, 0, 0, 90), BackgroundTransparency = 1, Visible = false, Parent = gui })
+	Ui.new("UISizeConstraint", { MaxSize = Vector2.new(560, 90), MinSize = Vector2.new(280, 90), Parent = reelFrame })
+	hintLabel = Ui.label({ Text = "HOLD to move the green bar onto the fish!", Size = UDim2.new(1, 0, 0, 24), Parent = reelFrame })
+	local track = Ui.new("Frame", { Position = UDim2.new(0, 0, 0, 28), Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = Color3.fromRGB(25, 50, 90), Parent = reelFrame })
+	Ui.corner(10).Parent = track
+	Ui.stroke(3).Parent = track
+	zoneFrame = Ui.new("Frame", { Size = UDim2.new(0.25, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(90, 255, 120), BackgroundTransparency = 0.3, Parent = track })
+	Ui.corner(8).Parent = zoneFrame
+	fishIcon = Ui.label({ Text = "🐟", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(36, 36), Parent = track })
+	local progressTrack = Ui.new("Frame", { Position = UDim2.new(0, 0, 0, 72), Size = UDim2.new(1, 0, 0, 14), BackgroundColor3 = Color3.fromRGB(20, 25, 45), Parent = reelFrame })
+	Ui.corner(7).Parent = progressTrack
+	Ui.stroke(2).Parent = progressTrack
+	progressFill = Ui.new("Frame", { Size = UDim2.fromScale(0.3, 1), BackgroundColor3 = Ui.Colors.Gold, Parent = progressTrack })
+	Ui.corner(7).Parent = progressFill
+
+	catchCard = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(300, 300), BackgroundColor3 = Ui.Colors.Panel, Visible = false, Parent = gui })
+	Ui.corner(20).Parent = catchCard
+	Ui.stroke(5).Parent = catchCard
+end
+
+local function showCatch(item: FishLogic.Item, valueText: string, isNew: boolean, where: string)
+	for _, c in catchCard:GetChildren() do
+		if not c:IsA("UICorner") and not c:IsA("UIStroke") then
+			c:Destroy()
+		end
+	end
+	local def = Config.FishById[item.Id]
+	local rarity = Config.RarityById[def.Rarity]
+	local stroke = catchCard:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Color = rarity.Color
+	end
+	local vp = Ui.new("ViewportFrame", { Size = UDim2.new(1, -20, 0, 150), Position = UDim2.fromOffset(10, 10), BackgroundTransparency = 1, Parent = catchCard })
+	local model = FishModel.Build(item.Id, item.M, 1)
+	model.Parent = vp
+	local cam = Instance.new("Camera")
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	local size = def.Size * 3
+	cam.CFrame = CFrame.lookAt(Vector3.new(0.5, 0.8, size * 1.25), Vector3.zero)
+	task.spawn(function()
+		local angle = 0
+		while vp.Parent and model.PrimaryPart do
+			angle += 0.03
+			model:PivotTo(CFrame.Angles(0, math.sin(angle) * 0.6, 0))
+			task.wait()
+		end
+	end)
+	Ui.label({ Text = (if isNew then "✨ NEW! " else "") .. FishLogic.DisplayName(item), Position = UDim2.fromOffset(10, 165), Size = UDim2.new(1, -20, 0, 34), Parent = catchCard })
+	Ui.label({ Text = def.Rarity, TextColor3 = rarity.Color, Position = UDim2.fromOffset(10, 200), Size = UDim2.new(1, -20, 0, 26), Parent = catchCard })
+	Ui.label({ Text = string.format("%.1f kg  •  %s", item.W, valueText), TextColor3 = Ui.Colors.Sub, Position = UDim2.fromOffset(10, 230), Size = UDim2.new(1, -20, 0, 24), Parent = catchCard })
+	Ui.label({ Text = if where == "bag" then "Added to your 🎒 bag" else "Added to your aquarium", TextColor3 = Ui.Colors.Sub, Position = UDim2.fromOffset(10, 260), Size = UDim2.new(1, -20, 0, 20), Parent = catchCard })
+	catchCard.Visible = true
+	local scale = catchCard:FindFirstChildOfClass("UIScale") or Ui.new("UIScale", { Parent = catchCard })
+	scale.Scale = 0.5
+	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	task.delay(3, function()
+		catchCard.Visible = false
+	end)
+end
+
+------------------------------------------------------------------------
+-- Minispiel
+------------------------------------------------------------------------
+local function reel(token: string, difficulty: number, control: number, auto: boolean, rarityColor: Color3)
+	state = "reeling"
+	reelFrame.Visible = true
+	hintLabel.Text = if auto then "🤖 Auto Reel is catching it…" else "HOLD to keep the green bar on the fish!"
+	fishIcon.TextColor3 = rarityColor
+	local width = math.clamp(control, 0.12, 0.6)
+	zoneFrame.Size = UDim2.new(width, 0, 1, 0)
+	local zoneX = 0.5 - width / 2
+	local zoneV = 0
+	local fishX = 0.5
+	local fishTarget = 0.5
+	local nextMove = 0
+	local progress = Config.Fishing.ProgressStart
+	local done: boolean? = nil
+	local t = 0
+	local conn: RBXScriptConnection
+	conn = RunService.RenderStepped:Connect(function(dt)
+		t += dt
+		-- Fisch bewegt sich zu zufälligen Zielen, schwerer = schneller und sprunghafter
+		if t >= nextMove then
+			fishTarget = math.random()
+			nextMove = t + (0.5 + math.random() * 1.1) / difficulty
+		end
+		local fishSpeed = 0.35 * difficulty
+		fishX += math.clamp(fishTarget - fishX, -fishSpeed * dt, fishSpeed * dt)
+
+		if auto then
+			local desired = math.clamp(fishX - width / 2, 0, 1 - width)
+			zoneX += (desired - zoneX) * math.min(1, dt * 8)
+		else
+			local accel = if holding then 2.6 else -2.2
+			zoneV = math.clamp(zoneV + accel * dt, -1.2, 1.2)
+			zoneX += zoneV * dt
+			if zoneX <= 0 then
+				zoneX = 0
+				zoneV = math.max(zoneV, 0) * 0.3
+			elseif zoneX >= 1 - width then
+				zoneX = 1 - width
+				zoneV = math.min(zoneV, 0) * -0.3
+			end
+		end
+
+		local insideZone = fishX >= zoneX and fishX <= zoneX + width
+		if insideZone then
+			progress += Config.Fishing.ProgressGain * dt
+		else
+			progress -= Config.Fishing.ProgressLoss * dt
+		end
+		zoneFrame.Position = UDim2.fromScale(zoneX, 0)
+		zoneFrame.BackgroundColor3 = if insideZone then Color3.fromRGB(90, 255, 120) else Color3.fromRGB(255, 200, 80)
+		fishIcon.Position = UDim2.fromScale(fishX, 0.5)
+		progressFill.Size = UDim2.fromScale(math.clamp(progress, 0, 1), 1)
+		if progress >= 1 then
+			done = true
+		elseif progress <= 0 or not currentTool() then
+			done = false
+		end
+		if done ~= nil then
+			conn:Disconnect()
+		end
+	end)
+	while done == nil do
+		task.wait()
+	end
+	reelFrame.Visible = false
+	cleanupLine()
+	local ok, res = pcall(function()
+		return ResultRemote:InvokeServer(token, done)
+	end)
+	state = "idle"
+	if not ok or type(res) ~= "table" then
+		return
+	end
+	if res.Escaped then
+		notify("💨 The fish got away…", Color3.fromRGB(255, 140, 140))
+	elseif res.Item then
+		showCatch(res.Item, res.ValueText, res.New, res.Where)
+	end
+end
+
+local function doCast()
+	local root = rootPart()
+	if not root then
+		state = "idle"
+		return
+	end
+	state = "waiting"
+	powerFrame.Visible = false
+	local ok, res = pcall(function()
+		return CastRemote:InvokeServer(power)
+	end)
+	if not ok or type(res) ~= "table" or not res.Ok then
+		state = "idle"
+		if ok and type(res) == "table" and res.Message then
+			notify(res.Message, Color3.fromRGB(255, 200, 120))
+		end
+		return
+	end
+	local dist = Config.Fishing.CastDistanceMin + (Config.Fishing.CastDistanceMax - Config.Fishing.CastDistanceMin) * power
+	local flat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if flat.Magnitude < 0.01 then
+		flat = Vector3.new(0, 0, -1)
+	end
+	local target = Vector3.new(root.Position.X, Config.Fishing.WaterLevel + 0.2, root.Position.Z) + flat.Unit * dist
+	makeLine(target)
+	local origin = root.Position
+
+	-- Warten auf den Biss
+	local waited = 0
+	while waited < res.BiteDelay do
+		local dt = task.wait()
+		waited += dt
+		if bobber then
+			bobber.CFrame = CFrame.new(target + Vector3.new(0, math.sin(waited * 4) * 0.15, 0))
+		end
+		local r = rootPart()
+		if not currentTool() or not r or (r.Position - origin).Magnitude > 14 then
+			cleanupLine()
+			state = "idle"
+			return
+		end
+	end
+
+	-- Biss!
+	if bobber then
+		local mark = Instance.new("BillboardGui")
+		mark.Size = UDim2.fromOffset(60, 60)
+		mark.StudsOffset = Vector3.new(0, 3, 0)
+		mark.AlwaysOnTop = true
+		local l = Ui.label({ Text = if res.Rank >= 5 then "!!!" elseif res.Rank >= 3 then "!!" else "!", TextColor3 = res.RarityColor, Size = UDim2.fromScale(1, 1), Parent = mark })
+		l.Font = Enum.Font.FredokaOne
+		mark.Parent = bobber
+		bobber.CFrame = CFrame.new(target - Vector3.new(0, 0.5, 0))
+	end
+	task.wait(0.5)
+	reel(res.Token, res.Difficulty, res.Control, res.Auto, res.RarityColor)
+end
+
+------------------------------------------------------------------------
+-- Eingaben
+------------------------------------------------------------------------
+local function isPress(input: InputObject): boolean
+	return input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch
+		or input.KeyCode == Enum.KeyCode.Space
+		or input.KeyCode == Enum.KeyCode.ButtonR2
+		or input.KeyCode == Enum.KeyCode.ButtonA
+end
+
+local function hookTool(tool: Tool)
+	tool.Activated:Connect(function()
+		if state ~= "idle" then
+			return
+		end
+		state = "charging"
+		chargeStart = os.clock()
+		powerFrame.Visible = true
+		task.spawn(function()
+			while state == "charging" do
+				local t = (os.clock() - chargeStart) * 1.3
+				power = 1 - math.abs((t % 2) - 1) -- pendelt 0..1..0
+				powerFill.Size = UDim2.fromScale(power, 1)
+				powerFill.BackgroundColor3 = if power > 0.8 then Ui.Colors.Green elseif power > 0.4 then Ui.Colors.Gold else Ui.Colors.Red
+				task.wait()
+			end
+		end)
+	end)
+	tool.Deactivated:Connect(function()
+		if state == "charging" then
+			task.spawn(doCast)
+		end
+	end)
+	tool.Unequipped:Connect(function()
+		if state == "charging" then
+			state = "idle"
+			powerFrame.Visible = false
+		end
+	end)
+end
+
+function Fishing.Init(screen: ScreenGui, notifyFn: Notify)
+	notify = notifyFn
+	buildUi(screen)
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if isPress(input) and (not processed or input.UserInputType ~= Enum.UserInputType.Keyboard) then
+			holding = true
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if isPress(input) then
+			holding = false
+		end
+	end)
+
+	local function watch(container: Instance)
+		container.ChildAdded:Connect(function(child)
+			if child:IsA("Tool") and child.Name == "Fishing Rod" and not child:GetAttribute("Hooked") then
+				child:SetAttribute("Hooked", true)
+				hookTool(child)
+			end
+		end)
+		for _, child in container:GetChildren() do
+			if child:IsA("Tool") and child.Name == "Fishing Rod" and not child:GetAttribute("Hooked") then
+				child:SetAttribute("Hooked", true)
+				hookTool(child)
+			end
+		end
+	end
+	local backpack = player:WaitForChild("Backpack")
+	watch(backpack)
+	player.CharacterAdded:Connect(function(char)
+		state = "idle"
+		cleanupLine()
+		watch(char)
+		watch(player:WaitForChild("Backpack"))
+	end)
+	if player.Character then
+		watch(player.Character)
+	end
+end
+
+function Fishing.IsBusy(): boolean
+	return state ~= "idle"
+end
+
+return Fishing
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="LocalScript" referent="27">
+          <Properties>
+            <string name="Name">Main</string>
+            <string name="Source"><![CDATA[--!strict
+-- Client: HUD, Inventar, Shop, Index, Belohnungen, Rebirth, Benachrichtigungen, Tutorial.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+local CollectionService = game:GetService("CollectionService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local SocialService = game:GetService("SocialService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local TextChatService = game:GetService("TextChatService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
+local Ui = require(script.Parent.Ui)
+local Fishing = require(script.Parent.Fishing)
+
+local player = Players.LocalPlayer
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local function remote(name: string): any
+	return Remotes:WaitForChild(name)
+end
+
+local C = Ui.Colors
+
+------------------------------------------------------------------------
+-- Zustand vom Server
+------------------------------------------------------------------------
+local S: any = nil
+local stateChanged = Instance.new("BindableEvent")
+
+remote("Sync").OnClientEvent:Connect(function(snapshot)
+	S = snapshot
+	S.ClockOffset = os.time() - snapshot.ServerTime
+	stateChanged:Fire()
+end)
+
+local function serverNow(): number
+	return os.time() - (if S then S.ClockOffset else 0)
+end
+
+------------------------------------------------------------------------
+-- Bildschirm
+------------------------------------------------------------------------
+local screen = Ui.new("ScreenGui", {
+	Name = "ReelThievesUI",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	Parent = player:WaitForChild("PlayerGui"),
+})
+
+------------------------------------------------------------------------
+-- Benachrichtigungen
+------------------------------------------------------------------------
+local toastHolder = Ui.new("Frame", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -200),
+	Size = UDim2.new(0.6, 0, 0, 200),
+	BackgroundTransparency = 1,
+	Parent = screen,
+})
+Ui.new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = toastHolder })
+local toastOrder = 0
+
+local function notify(text: string, color: Color3?)
+	toastOrder += 1
+	local t = Ui.label({
+		Text = text,
+		TextColor3 = color or C.Text,
+		Size = UDim2.new(1, 0, 0, 30),
+		LayoutOrder = toastOrder,
+		TextTransparency = 1,
+		Parent = toastHolder,
+	})
+	TweenService:Create(t, TweenInfo.new(0.2), { TextTransparency = 0 }):Play()
+	task.delay(4, function()
+		local tw = TweenService:Create(t, TweenInfo.new(0.4), { TextTransparency = 1 })
+		tw:Play()
+		tw.Completed:Wait()
+		t:Destroy()
+	end)
+	local labels = {}
+	for _, c in toastHolder:GetChildren() do
+		if c:IsA("TextLabel") then
+			table.insert(labels, c)
+		end
+	end
+	if #labels > 5 then
+		table.sort(labels, function(a, b)
+			return a.LayoutOrder < b.LayoutOrder
+		end)
+		labels[1]:Destroy()
+	end
+end
+
+remote("Notify").OnClientEvent:Connect(notify)
+
+-- Großer Banner bei seltenen Fängen im Server
+local banner = Ui.label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 96), Size = UDim2.new(0.7, 0, 0, 40), Text = "", Visible = false, Parent = screen })
+remote("BigCatch").OnClientEvent:Connect(function(name: string, fishName: string, rarity: string)
+	local r = Config.RarityById[rarity]
+	banner.Text = "🎉 " .. name .. " caught a " .. string.upper(rarity) .. " " .. fishName .. "!"
+	banner.TextColor3 = if r then r.Color else C.Gold
+	banner.Visible = true
+	task.delay(5, function()
+		banner.Visible = false
+	end)
+end)
+
+------------------------------------------------------------------------
+-- HUD oben: Geld und Einkommen
+------------------------------------------------------------------------
+local cashPill = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(260, 54), BackgroundColor3 = C.Panel, Parent = screen })
+Ui.corner(27).Parent = cashPill
+Ui.stroke(4).Parent = cashPill
+local cashLabel = Ui.label({ Text = "💰 $0", Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 2), TextColor3 = Color3.fromRGB(140, 255, 140), Parent = cashPill })
+local incomeLabel = Ui.label({ Text = "+$0/s", Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 34), TextColor3 = C.Sub, Parent = cashPill })
+
+-- Boosts oben rechts
+local boostList = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(240, 200), BackgroundTransparency = 1, Parent = screen })
+Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = boostList })
+
+local function boostRow(order: number, color: Color3): TextLabel
+	return Ui.label({ Text = "", TextColor3 = color, Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Right, LayoutOrder = order, Visible = false, Parent = boostList })
+end
+local luckRow = boostRow(1, Color3.fromRGB(140, 255, 160))
+local eventRow = boostRow(2, Color3.fromRGB(80, 220, 255))
+local serverLuckRow = boostRow(3, C.Gold)
+local potionRow = boostRow(4, Color3.fromRGB(220, 140, 255))
+local baitRow = boostRow(5, C.Pink)
+local friendRow = boostRow(6, Color3.fromRGB(255, 160, 210))
+local nextEventRow = boostRow(7, C.Sub)
+
+------------------------------------------------------------------------
+-- Panels
+------------------------------------------------------------------------
+local bagPanel = Ui.panel(screen, "🎒 Bag", C.Blue)
+local shopPanel = Ui.panel(screen, "🛒 Shop", C.Gold)
+local indexPanel = Ui.panel(screen, "📖 Fish Index", C.Purple)
+local rewardsPanel = Ui.panel(screen, "🎁 Rewards", C.Pink)
+local rebirthPanel = Ui.panel(screen, "♻️ Rebirth", Color3.fromRGB(120, 70, 220))
+
+local function call(remoteName: string, ...: any): (boolean, string)
+	local ok, a, b = pcall(function(...)
+		return remote(remoteName):InvokeServer(...)
+	end, ...)
+	if not ok then
+		return false, "Something went wrong"
+	end
+	return a == true, tostring(b or "")
+end
+
+------------------------------------------------------------------------
+-- Bag
+------------------------------------------------------------------------
+local bagTop = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Parent = bagPanel.Body })
+local bagCount = Ui.label({ Text = "", Size = UDim2.new(0.5, 0, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Parent = bagTop })
+Ui.button({ Text = "💰 Sell all (not ⭐)", BackgroundColor3 = C.Green, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.42, 0, 1, 0), Parent = bagTop }, function()
+	local _, msg = call("BagAction", "SellAll")
+	notify(msg, C.Gold)
+end)
+local bagGrid = Ui.scroll(bagPanel.Body, { Position = UDim2.fromOffset(0, 48), Size = UDim2.new(1, 0, 1, -110) })
+Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(128, 92), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = bagGrid })
+Ui.padding(4).Parent = bagGrid
+local actionBar = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 54), BackgroundTransparency = 1, Parent = bagPanel.Body })
+local selectedLabel = Ui.label({ Text = "Tap a fish", Size = UDim2.new(0.3, 0, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Parent = actionBar })
+local selectedUid: string? = nil
+
+local function bagActionButton(text: string, color: Color3, x: number, action: string)
+	Ui.button({ Text = text, BackgroundColor3 = color, Position = UDim2.new(x, 0, 0, 4), Size = UDim2.new(0.22, 0, 1, -8), Parent = actionBar }, function()
+		if not selectedUid then
+			notify("Select a fish first")
+			return
+		end
+		local ok, msg = call("BagAction", action, selectedUid)
+		notify(msg, if ok then C.Gold else C.Red)
+		if action ~= "Fav" then
+			selectedUid = nil
+		end
+	end)
+end
+bagActionButton("🐠 Aquarium", C.Blue, 0.31, "Place")
+bagActionButton("💰 Sell", C.Green, 0.545, "Sell")
+bagActionButton("⭐ Fav", C.Gold, 0.78, "Fav")
+
+local function renderBag()
+	if not S then
+		return
+	end
+	Ui.clear(bagGrid)
+	bagCount.Text = string.format("🎒 %d/%d   🐠 %d/%d", #S.Bag, Config.BagSize, S.TanksUsed, S.TankSlots)
+	local items = table.clone(S.Bag)
+	table.sort(items, function(a, b)
+		return FishLogic.Value(a) > FishLogic.Value(b)
+	end)
+	local selectedStillThere = false
+	for i, item in items do
+		local def = Config.FishById[item.Id]
+		if def then
+			local rarity = Config.RarityById[def.Rarity]
+			local isSelected = item.Uid == selectedUid
+			if isSelected then
+				selectedStillThere = true
+			end
+			local card = Ui.button({ Text = "", LayoutOrder = i, BackgroundColor3 = if isSelected then C.PanelLight:Lerp(rarity.Color, 0.35) else C.PanelLight, Parent = bagGrid }, function()
+				selectedUid = item.Uid
+				renderBag()
+			end)
+			local stroke = card:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				stroke.Color = rarity.Color
+			end
+			Ui.label({ Text = (if item.Fav then "⭐ " else "") .. FishLogic.DisplayName(item), Size = UDim2.new(1, 0, 0.4, 0), Parent = card })
+			Ui.label({ Text = def.Rarity .. " • " .. string.format("%.1fkg", item.W), TextColor3 = rarity.Color, Position = UDim2.fromScale(0, 0.42), Size = UDim2.new(1, 0, 0.26, 0), Parent = card })
+			Ui.label({ Text = Format.Cash(FishLogic.Value(item)), TextColor3 = Color3.fromRGB(140, 255, 140), Position = UDim2.fromScale(0, 0.7), Size = UDim2.new(1, 0, 0.28, 0), Parent = card })
+		end
+	end
+	if not selectedStillThere then
+		selectedUid = nil
+	end
+	if selectedUid then
+		for _, item in S.Bag do
+			if item.Uid == selectedUid then
+				selectedLabel.Text = FishLogic.DisplayName(item)
+			end
+		end
+	else
+		selectedLabel.Text = if #S.Bag == 0 then "Go fishing! 🎣" else "Tap a fish"
+	end
+end
+
+------------------------------------------------------------------------
+-- Shop
+------------------------------------------------------------------------
+local shopTabs = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Parent = shopPanel.Body })
+local shopList = Ui.scroll(shopPanel.Body, { Position = UDim2.fromOffset(0, 48), Size = UDim2.new(1, 0, 1, -48) })
+Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = shopList })
+Ui.padding(4).Parent = shopList
+local shopTab = "Rods"
+local renderShop: () -> ()
+
+Ui.button({ Text = "🎣 Rods", BackgroundColor3 = C.Blue, Size = UDim2.new(0.48, 0, 1, 0), Parent = shopTabs }, function()
+	shopTab = "Rods"
+	renderShop()
+end)
+Ui.button({ Text = "💎 Robux Shop", BackgroundColor3 = C.Green, Position = UDim2.fromScale(0.52, 0), Size = UDim2.new(0.48, 0, 1, 0), Parent = shopTabs }, function()
+	shopTab = "Robux"
+	renderShop()
+end)
+
+local function shopRow(order: number, title: string, subtitle: string, color: Color3): Frame
+	local row = Ui.new("Frame", { Size = UDim2.new(1, -8, 0, 74), BackgroundColor3 = C.PanelLight, LayoutOrder = order, Parent = shopList })
+	Ui.corner(12).Parent = row
+	local stroke = Ui.stroke(3)
+	stroke.Color = color
+	stroke.Parent = row
+	Ui.label({ Text = title, TextColor3 = color, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(0.62, 0, 0, 30), TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+	Ui.label({ Text = subtitle, TextColor3 = C.Sub, Position = UDim2.fromOffset(12, 40), Size = UDim2.new(0.62, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+	return row
+end
+
+local function rowButton(row: Frame, text: string, color: Color3, onClick: () -> ())
+	Ui.button({ Text = text, BackgroundColor3 = color, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.new(0.32, 0, 0, 50), Parent = row }, onClick)
+end
+
+local SOURCE_TEXT = {
+	Code = "🎟️ Secret code (check our TikTok!)",
+	Referral = "💌 Invite " .. Config.Friends.ReferralRodAt .. " friends",
+	GamePass = "💎 Game pass",
+}
+
+renderShop = function()
+	if not S then
+		return
+	end
+	Ui.clear(shopList)
+	if shopTab == "Rods" then
+		for i, rod in Config.Rods do
+			local stats = string.format("🍀 x%.1f  ⚡ x%.1f  🎯 %d%%", rod.Luck, rod.Speed, math.floor(rod.Control * 100))
+			local row = shopRow(i, rod.Name, stats, rod.Color:Lerp(Color3.new(1, 1, 1), 0.3))
+			if S.Rod == rod.Id then
+				rowButton(row, "✅ Equipped", C.Grey, function() end)
+			elseif S.Rods[rod.Id] then
+				rowButton(row, "Equip", C.Blue, function()
+					local ok, msg = call("EquipRod", rod.Id)
+					notify(msg, if ok then C.Gold else C.Red)
+				end)
+			elseif rod.Source == "Shop" and rod.Price then
+				local price = rod.Price :: number
+				rowButton(row, Format.Cash(price), if S.Cash >= price then C.Green else C.Grey, function()
+					local ok, msg = call("BuyRod", rod.Id)
+					notify(msg, if ok then C.Gold else C.Red)
+				end)
+			else
+				local hint = SOURCE_TEXT[rod.Source] or ""
+				rowButton(row, hint, C.Purple, function()
+					if rod.Source == "GamePass" then
+						local id = Config.ProductIds.GamePasses.MythicRod
+						if id > 0 then
+							MarketplaceService:PromptGamePassPurchase(player, id)
+						end
+					else
+						rewardsPanel.Open()
+					end
+				end)
+			end
+		end
+	else
+		local order = 0
+		local any = false
+		for _, pass in Config.GamePasses do
+			local id = Config.ProductIds.GamePasses[pass.Key] or 0
+			if id > 0 then
+				any = true
+				order += 1
+				local row = shopRow(order, pass.Icon .. " " .. pass.Name, pass.Description, C.Gold)
+				if S.Passes[pass.Key] then
+					rowButton(row, "✅ Owned", C.Grey, function() end)
+				else
+					rowButton(row, "R$ " .. pass.Price, C.Green, function()
+						MarketplaceService:PromptGamePassPurchase(player, id)
+					end)
+				end
+			end
+		end
+		for _, product in Config.DevProducts do
+			local id = Config.ProductIds.DevProducts[product.Key] or 0
+			if id > 0 then
+				any = true
+				order += 1
+				local subtitle = product.Description
+				if product.Key == "MysteryBait" then
+					local parts = {}
+					for _, o in Config.MysteryBaitOdds do
+						table.insert(parts, string.format("%s %.1f%%", o.Rarity, o.Chance * 100))
+					end
+					subtitle = "Odds: " .. table.concat(parts, " • ")
+				end
+				local row = shopRow(order, product.Icon .. " " .. product.Name, subtitle, C.Pink)
+				rowButton(row, "R$ " .. product.Price, C.Green, function()
+					MarketplaceService:PromptProductPurchase(player, id)
+				end)
+			end
+		end
+		if not any then
+			shopRow(1, "Coming soon!", "The Robux shop opens with the next update.", C.Sub)
+		end
+	end
+end
+
+------------------------------------------------------------------------
+-- Index
+------------------------------------------------------------------------
+local indexHeader = Ui.label({ Text = "", Size = UDim2.new(1, 0, 0, 34), Parent = indexPanel.Body })
+local indexGrid = Ui.scroll(indexPanel.Body, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 1, -42) })
+Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(128, 70), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = indexGrid })
+Ui.padding(4).Parent = indexGrid
+
+local function renderIndex()
+	if not S then
+		return
+	end
+	Ui.clear(indexGrid)
+	local found = 0
+	for i, def in Config.Fish do
+		local known = S.Index[def.Id] == true
+		if known then
+			found += 1
+		end
+		local rarity = Config.RarityById[def.Rarity]
+		local cell = Ui.new("Frame", { BackgroundColor3 = if known then C.PanelLight else Color3.fromRGB(25, 28, 40), LayoutOrder = i, Parent = indexGrid })
+		Ui.corner(10).Parent = cell
+		local stroke = Ui.stroke(3)
+		stroke.Color = if known then rarity.Color else C.Grey
+		stroke.Parent = cell
+		Ui.label({ Text = if known then def.Name else "???", Size = UDim2.new(1, -8, 0.55, 0), Position = UDim2.fromOffset(4, 2), Parent = cell })
+		Ui.label({ Text = def.Rarity, TextColor3 = if known then rarity.Color else C.Grey, Position = UDim2.fromScale(0, 0.58), Size = UDim2.new(1, 0, 0.36, 0), Parent = cell })
+	end
+	indexHeader.Text = string.format("Discovered %d/%d  •  +%d%% cash bonus", found, #Config.Fish, math.floor(found * Config.IndexBonusPerFish * 100 + 0.5))
+end
+
+------------------------------------------------------------------------
+-- Rewards
+------------------------------------------------------------------------
+local rewardsList = Ui.scroll(rewardsPanel.Body)
+Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = rewardsList })
+Ui.padding(4).Parent = rewardsList
+
+local function rewardText(r: any): string
+	local parts = {}
+	if r.Cash then
+		table.insert(parts, Format.Cash(r.Cash * (1 + (if S then S.Rebirths else 0))))
+	end
+	if r.LuckMinutes then
+		table.insert(parts, Config.Luck.PersonalPotion .. "x Luck " .. r.LuckMinutes .. "m")
+	end
+	if r.MysteryBait then
+		table.insert(parts, r.MysteryBait .. "x Mystery Bait")
+	end
+	if r.Rod then
+		table.insert(parts, Config.RodById[r.Rod].Name)
+	end
+	return table.concat(parts, " + ")
+end
+
+local playtimeButtons: { [number]: TextButton } = {}
+local dailyButton: TextButton? = nil
+
+local function sectionTitle(text: string, order: number)
+	Ui.label({ Text = text, Size = UDim2.new(1, -8, 0, 32), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = order, Parent = rewardsList })
+end
+
+local function buildRewards()
+	Ui.clear(rewardsList)
+	playtimeButtons = {}
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+
+	-- Codes
+	sectionTitle("🎟️ Codes", nextOrder())
+	local codeRow = Ui.new("Frame", { Size = UDim2.new(1, -8, 0, 54), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = rewardsList })
+	local box = Ui.new("TextBox", { PlaceholderText = "Enter code…", Text = "", Font = Ui.Font, TextScaled = true, ClearTextOnFocus = false, BackgroundColor3 = Color3.fromRGB(240, 240, 250), TextColor3 = Color3.fromRGB(20, 20, 40), Size = UDim2.new(0.64, 0, 1, 0), Parent = codeRow })
+	Ui.corner(10).Parent = box
+	Ui.stroke(3).Parent = box
+	Ui.button({ Text = "Redeem", BackgroundColor3 = C.Green, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.33, 0, 1, 0), Parent = codeRow }, function()
+		local ok, msg = call("Redeem", box.Text)
+		notify(msg, if ok then C.Gold else C.Red)
+		if ok then
+			box.Text = ""
+		end
+	end)
+
+	-- Daily
+	sectionTitle("📅 Daily reward", nextOrder())
+	local dailyRow = Ui.new("Frame", { Size = UDim2.new(1, -8, 0, 54), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = rewardsList })
+	local streak = if S then S.DailyStreak else 0
+	local nextDay = ((streak % #Config.DailyRewards) + 1)
+	Ui.label({ Text = "Streak: " .. streak .. " 🔥  Next: " .. rewardText(Config.DailyRewards[nextDay]), Size = UDim2.new(0.64, 0, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Parent = dailyRow })
+	dailyButton = Ui.button({ Text = "Claim", BackgroundColor3 = C.Green, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.33, 0, 1, 0), Parent = dailyRow }, function()
+		local ok, msg = call("ClaimDaily")
+		notify(msg, if ok then C.Gold else C.Red)
+	end)
+
+	-- Spielzeit
+	sectionTitle("⏰ Playtime gifts", nextOrder())
+	for i, reward in Config.PlaytimeRewards do
+		local row = Ui.new("Frame", { Size = UDim2.new(1, -8, 0, 46), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = rewardsList })
+		Ui.label({ Text = reward.Minutes .. " min: " .. rewardText(reward), Size = UDim2.new(0.64, 0, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+		playtimeButtons[i] = Ui.button({ Text = "", BackgroundColor3 = C.Grey, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.33, 0, 1, 0), Parent = row }, function()
+			local ok, msg = call("ClaimPlaytime", i)
+			notify(msg, if ok then C.Gold else C.Red)
+		end)
+	end
+
+	-- Freunde
+	sectionTitle("💌 Invite friends", nextOrder())
+	Ui.label({
+		Text = string.format(
+			"Per friend who joins: %s + Mystery Bait. %d friends = Friendship Rod! Playing together: +%d%% cash & luck per friend.",
+			Format.Cash(Config.Friends.ReferralInviterCash),
+			Config.Friends.ReferralRodAt,
+			math.floor(Config.Friends.BoostPerFriend * 100)
+		),
+		TextColor3 = C.Sub,
+		TextWrapped = true,
+		Size = UDim2.new(1, -8, 0, 48),
+		LayoutOrder = nextOrder(),
+		Parent = rewardsList,
+	})
+	Ui.label({ Text = "Friends invited: " .. (if S then S.ReferralsClaimed else 0), Size = UDim2.new(1, -8, 0, 26), LayoutOrder = nextOrder(), Parent = rewardsList })
+	Ui.button({ Text = "👫 Invite friends", BackgroundColor3 = C.Pink, Size = UDim2.new(1, -8, 0, 54), LayoutOrder = nextOrder(), Parent = rewardsList }, function()
+		local ok, can = pcall(function()
+			return SocialService:CanSendGameInviteAsync(player)
+		end)
+		if ok and can then
+			SocialService:PromptGameInvite(player)
+		else
+			notify("Invites aren't available right now", C.Red)
+		end
+	end)
+end
+
+local function updateRewardTimers(): boolean
+	if not S then
+		return false
+	end
+	local anyReady = false
+	local elapsed = serverNow() - S.SessionStart
+	for i, reward in Config.PlaytimeRewards do
+		local b = playtimeButtons[i]
+		local claimed = S.PlaytimeClaimed[tostring(i)] == true
+		local left = reward.Minutes * 60 - elapsed
+		local ready = not claimed and left <= 0
+		if ready then
+			anyReady = true
+		end
+		if b then
+			if claimed then
+				b.Text = "✅"
+				b.BackgroundColor3 = C.Grey
+			elseif ready then
+				b.Text = "Claim!"
+				b.BackgroundColor3 = C.Green
+			else
+				b.Text = Format.Time(left)
+				b.BackgroundColor3 = C.Grey
+			end
+		end
+	end
+	local today = math.floor(serverNow() / 86400)
+	local dailyReady = S.DailyDay ~= today
+	if dailyReady then
+		anyReady = true
+	end
+	if dailyButton then
+		dailyButton.Text = if dailyReady then "Claim!" else "Tomorrow"
+		dailyButton.BackgroundColor3 = if dailyReady then C.Green else C.Grey
+	end
+	return anyReady
+end
+
+------------------------------------------------------------------------
+-- Rebirth
+------------------------------------------------------------------------
+local rebirthInfo = Ui.label({ Text = "", TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Size = UDim2.new(1, 0, 0.62, 0), TextScaled = true, Parent = rebirthPanel.Body })
+local rebirthBarBack = Ui.new("Frame", { Position = UDim2.fromScale(0, 0.66), Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = Color3.fromRGB(20, 25, 45), Parent = rebirthPanel.Body })
+Ui.corner(11).Parent = rebirthBarBack
+local rebirthBar = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.Purple, Parent = rebirthBarBack })
+Ui.corner(11).Parent = rebirthBar
+local rebirthButton = Ui.button({ Text = "♻️ REBIRTH", BackgroundColor3 = C.Purple, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(0.6, 0, 0, 56), Parent = rebirthPanel.Body }, function()
+	local ok, msg = call("Rebirth")
+	notify(msg, if ok then C.Gold else C.Red)
+	if ok then
+		rebirthPanel.Close()
+	end
+end)
+
+local function renderRebirth()
+	if not S then
+		return
+	end
+	local cost = FishLogic.RebirthCost(S.Rebirths)
+	local nextMult = 1 + Config.Rebirth.CashBonus * (S.Rebirths + 1)
+	local unlock = ""
+	for _, z in Config.Zones do
+		if z.Rebirths == S.Rebirths + 1 then
+			unlock = "\n🔓 Unlocks " .. z.Name .. " (x" .. z.Luck .. " luck)"
+		end
+	end
+	rebirthInfo.Text = string.format(
+		"Rebirths: %d\nCost: %s\n✨ Cash x%.1f  •  +1 aquarium slot%s\n⚠️ Resets cash, bag and aquarium. Keeps rods, index and passes.",
+		S.Rebirths,
+		Format.Cash(cost),
+		nextMult,
+		unlock
+	)
+	rebirthBar.Size = UDim2.fromScale(math.clamp(S.Cash / cost, 0, 1), 1)
+	rebirthButton.BackgroundColor3 = if S.Cash >= cost then C.Purple else C.Grey
+end
+
+------------------------------------------------------------------------
+-- Linke Knopfleiste
+------------------------------------------------------------------------
+local sideBar = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(74, 6 * 80), BackgroundTransparency = 1, Parent = screen })
+Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = sideBar })
+
+local function sideButton(order: number, icon: string, text: string, color: Color3, onClick: () -> ()): TextButton
+	local b = Ui.button({ Text = "", BackgroundColor3 = color, Size = UDim2.fromOffset(72, 72), LayoutOrder = order, Parent = sideBar }, onClick)
+	Ui.label({ Text = icon, Size = UDim2.fromScale(1, 0.62), Parent = b })
+	Ui.label({ Text = text, Position = UDim2.fromScale(0, 0.62), Size = UDim2.fromScale(1, 0.36), Parent = b })
+	return b
+end
+sideButton(1, "🎒", "Bag", C.Blue, bagPanel.Toggle)
+sideButton(2, "🛒", "Shop", C.Gold, shopPanel.Toggle)
+sideButton(3, "📖", "Index", C.Purple, indexPanel.Toggle)
+local rewardsButton = sideButton(4, "🎁", "Rewards", C.Pink, rewardsPanel.Toggle)
+sideButton(5, "♻️", "Rebirth", Color3.fromRGB(120, 70, 220), rebirthPanel.Toggle)
+sideButton(6, "💎", "Robux", C.Green, function()
+	shopTab = "Robux"
+	shopPanel.Open()
+	renderShop()
+end)
+local rewardsBadge = Ui.label({ Text = "!", TextColor3 = C.Red, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -6), Size = UDim2.fromOffset(26, 26), Visible = false, Parent = rewardsButton })
+
+bagPanel.OnOpen.Event:Connect(renderBag)
+shopPanel.OnOpen.Event:Connect(renderShop)
+indexPanel.OnOpen.Event:Connect(renderIndex)
+rewardsPanel.OnOpen.Event:Connect(function()
+	buildRewards()
+	updateRewardTimers()
+end)
+rebirthPanel.OnOpen.Event:Connect(renderRebirth)
+
+-- Stände auf der Karte öffnen Fenster
+local panelByKey = { Shop = shopPanel, Bag = bagPanel, Rewards = rewardsPanel }
+ProximityPromptService.PromptTriggered:Connect(function(prompt)
+	local key = prompt:GetAttribute("OpensUi")
+	if type(key) == "string" and panelByKey[key] then
+		if key == "Shop" then
+			shopTab = "Rods"
+		end
+		panelByKey[key].Open()
+	end
+end)
+
+------------------------------------------------------------------------
+-- Aquarium-Knöpfe filtern: Besitzer sieht "Take", andere sehen "STEAL"
+------------------------------------------------------------------------
+local function filterPrompt(prompt: ProximityPrompt)
+	local kind = prompt:GetAttribute("PromptKind")
+	if not kind then
+		return
+	end
+	local pad = prompt.Parent
+	local function apply()
+		local owner = if pad then pad:GetAttribute("OwnerUserId") else nil
+		local mine = owner == player.UserId
+		local visible = (kind == "Take" and mine) or (kind == "Steal" and not mine)
+		prompt.MaxActivationDistance = if visible then 9 else 0
+	end
+	apply()
+	if pad then
+		pad:GetAttributeChangedSignal("OwnerUserId"):Connect(apply)
+	end
+end
+for _, d in Workspace:GetDescendants() do
+	if d:IsA("ProximityPrompt") then
+		filterPrompt(d)
+	end
+end
+Workspace.DescendantAdded:Connect(function(d)
+	if d:IsA("ProximityPrompt") then
+		filterPrompt(d)
+	end
+end)
+
+------------------------------------------------------------------------
+-- Regenbogen-Fische
+------------------------------------------------------------------------
+RunService.RenderStepped:Connect(function()
+	local hue = (os.clock() * 0.25) % 1
+	for _, model in CollectionService:GetTagged("RainbowFish") do
+		if model:IsA("Model") and model.PrimaryPart then
+			model.PrimaryPart.Color = Color3.fromHSV(hue, 0.8, 1)
+		end
+	end
+end)
+
+------------------------------------------------------------------------
+-- VIP-Chat-Tag
+------------------------------------------------------------------------
+TextChatService.OnIncomingMessage = function(message: TextChatMessage)
+	local props = Instance.new("TextChatMessageProperties")
+	if message.TextSource then
+		local p = Players:GetPlayerByUserId(message.TextSource.UserId)
+		if p and p:GetAttribute("VIP") then
+			props.PrefixText = "<font color='#FFD24A'>[VIP]</font> " .. message.PrefixText
+		end
+	end
+	return props
+end
+
+------------------------------------------------------------------------
+-- Tutorial (nur beim ersten Spiel)
+------------------------------------------------------------------------
+local tutorialShown = false
+local function runTutorial()
+	if tutorialShown then
+		return
+	end
+	tutorialShown = true
+	local frame = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Size = UDim2.fromOffset(460, 110), BackgroundColor3 = C.Panel, Parent = screen })
+	Ui.corner(16).Parent = frame
+	Ui.stroke(4).Parent = frame
+	local text = Ui.label({ Text = "", TextWrapped = true, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 56), Parent = frame })
+	local step = 1
+	local nextButton: TextButton
+	nextButton = Ui.button({ Text = "Next ▶", BackgroundColor3 = C.Green, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -8), Size = UDim2.fromOffset(120, 36), Parent = frame }, function()
+		step += 1
+		if step > #Config.Tutorial then
+			frame:Destroy()
+			remote("TutorialDone"):FireServer()
+			return
+		end
+		text.Text = Config.Tutorial[step]
+		if step == #Config.Tutorial then
+			nextButton.Text = "Let's go!"
+		end
+	end)
+	text.Text = Config.Tutorial[1]
+end
+
+------------------------------------------------------------------------
+-- Aktualisieren
+------------------------------------------------------------------------
+stateChanged.Event:Connect(function()
+	if not S then
+		return
+	end
+	cashLabel.Text = "💰 " .. Format.Cash(S.Cash)
+	incomeLabel.Text = "+" .. Format.Cash(S.Income) .. "/s  •  base: " .. Format.Cash(S.Stored)
+	if bagPanel.IsOpen() then
+		renderBag()
+	end
+	if indexPanel.IsOpen() then
+		renderIndex()
+	end
+	if rebirthPanel.IsOpen() then
+		renderRebirth()
+	end
+	if shopPanel.IsOpen() then
+		renderShop()
+	end
+	if not S.TutorialDone then
+		runTutorial()
+	end
+end)
+
+-- Timer jede halbe Sekunde
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		if S then
+			local now = serverNow()
+			luckRow.Visible = true
+			luckRow.Text = string.format("🍀 Luck x%.2f", S.Luck)
+			local eventId = Workspace:GetAttribute("EventId")
+			local eventEnds = Workspace:GetAttribute("EventEnds")
+			if type(eventId) == "string" and eventId ~= "" and type(eventEnds) == "number" and eventEnds > now then
+				local name = eventId
+				for _, e in Config.Events.List do
+					if e.Id == eventId then
+						name = e.Name
+						eventRow.TextColor3 = e.Color
+					end
+				end
+				eventRow.Text = "🌊 " .. name .. " " .. Format.Time(eventEnds - now)
+				eventRow.Visible = true
+				nextEventRow.Visible = false
+			else
+				eventRow.Visible = false
+				local nextAt = Workspace:GetAttribute("NextEventAt")
+				if type(nextAt) == "number" and nextAt > now then
+					nextEventRow.Text = "Next event in " .. Format.Time(nextAt - now)
+					nextEventRow.Visible = true
+				end
+			end
+			local serverLuck = Workspace:GetAttribute("ServerLuckEnds")
+			serverLuckRow.Visible = type(serverLuck) == "number" and serverLuck > now
+			if serverLuckRow.Visible then
+				serverLuckRow.Text = "🌟 2x Server Luck " .. Format.Time((serverLuck :: number) - now)
+			end
+			potionRow.Visible = S.LuckUntil > now
+			if potionRow.Visible then
+				potionRow.Text = "🧪 " .. Config.Luck.PersonalPotion .. "x Luck " .. Format.Time(S.LuckUntil - now)
+			end
+			baitRow.Visible = S.MysteryBait > 0
+			baitRow.Text = "🎁 Mystery Bait x" .. S.MysteryBait
+			friendRow.Visible = S.FriendBoost > 0
+			friendRow.Text = string.format("👫 Friends +%d%%", math.floor(S.FriendBoost * 100 + 0.5))
+			rewardsBadge.Visible = updateRewardTimers()
+		end
+	end
+end)
+
+Fishing.Init(screen, notify)
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="28">
+          <Properties>
+            <string name="Name">Ui</string>
+            <string name="Source"><![CDATA[--!strict
+-- Kleine UI-Bibliothek: einheitlicher Look (runde Ecken, Umrandung, kräftige Farben).
+
+local TweenService = game:GetService("TweenService")
+
+local Ui = {}
+
+Ui.Colors = {
+	Panel = Color3.fromRGB(30, 40, 70),
+	PanelLight = Color3.fromRGB(45, 60, 100),
+	Stroke = Color3.fromRGB(15, 20, 40),
+	Text = Color3.new(1, 1, 1),
+	Sub = Color3.fromRGB(190, 200, 230),
+	Green = Color3.fromRGB(60, 200, 90),
+	Red = Color3.fromRGB(230, 70, 70),
+	Blue = Color3.fromRGB(60, 140, 255),
+	Gold = Color3.fromRGB(255, 190, 40),
+	Pink = Color3.fromRGB(255, 90, 170),
+	Purple = Color3.fromRGB(150, 80, 240),
+	Grey = Color3.fromRGB(110, 115, 130),
+}
+
+Ui.Font = Enum.Font.FredokaOne
+
+function Ui.new(className: string, props: { [string]: any }, children: { Instance }?): any
+	local inst = Instance.new(className)
+	local parent = props.Parent
+	for k, v in props do
+		if k ~= "Parent" then
+			(inst :: any)[k] = v
+		end
+	end
+	if children then
+		for _, c in children do
+			c.Parent = inst
+		end
+	end
+	if parent then
+		inst.Parent = parent
+	end
+	return inst
+end
+
+function Ui.corner(radius: number?): UICorner
+	return Ui.new("UICorner", { CornerRadius = UDim.new(0, radius or 12) })
+end
+
+function Ui.stroke(thickness: number?, color: Color3?): UIStroke
+	return Ui.new("UIStroke", { Thickness = thickness or 3, Color = color or Ui.Colors.Stroke, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+
+function Ui.textStroke(): UIStroke
+	return Ui.new("UIStroke", { Thickness = 2, Color = Ui.Colors.Stroke, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual })
+end
+
+function Ui.padding(px: number): UIPadding
+	local u = UDim.new(0, px)
+	return Ui.new("UIPadding", { PaddingTop = u, PaddingBottom = u, PaddingLeft = u, PaddingRight = u })
+end
+
+function Ui.label(props: { [string]: any }): TextLabel
+	local defaults = {
+		BackgroundTransparency = 1,
+		Font = Ui.Font,
+		TextColor3 = Ui.Colors.Text,
+		TextScaled = true,
+	}
+	for k, v in props do
+		defaults[k] = v
+	end
+	local l = Ui.new("TextLabel", defaults)
+	Ui.textStroke().Parent = l
+	return l
+end
+
+-- Knopf mit kleinem Drück-Effekt
+function Ui.button(props: { [string]: any }, onClick: () -> ()): TextButton
+	local defaults = {
+		BackgroundColor3 = Ui.Colors.Blue,
+		Font = Ui.Font,
+		TextColor3 = Ui.Colors.Text,
+		TextScaled = true,
+		AutoButtonColor = true,
+	}
+	for k, v in props do
+		defaults[k] = v
+	end
+	local b = Ui.new("TextButton", defaults)
+	Ui.corner(10).Parent = b
+	Ui.stroke(3).Parent = b
+	Ui.textStroke().Parent = b
+	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }).Parent = b
+	local scale = Ui.new("UIScale", { Scale = 1, Parent = b })
+	b.MouseButton1Down:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.06), { Scale = 0.92 }):Play()
+	end)
+	b.MouseButton1Up:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.1, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	end)
+	b.MouseLeave:Connect(function()
+		scale.Scale = 1
+	end)
+	b.Activated:Connect(onClick)
+	return b
+end
+
+export type Panel = {
+	Frame: Frame,
+	Body: Frame,
+	Title: TextLabel,
+	Open: () -> (),
+	Close: () -> (),
+	Toggle: () -> (),
+	IsOpen: () -> boolean,
+	OnOpen: BindableEvent,
+}
+
+local openPanel: Panel? = nil
+
+-- Fenster in der Bildschirmmitte mit Titel und X
+function Ui.panel(parent: Instance, title: string, color: Color3): Panel
+	local frame = Ui.new("Frame", {
+		Name = title,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.52),
+		Size = UDim2.fromScale(0.62, 0.7),
+		BackgroundColor3 = Ui.Colors.Panel,
+		Visible = false,
+		Parent = parent,
+	})
+	Ui.new("UISizeConstraint", { MaxSize = Vector2.new(760, 560), MinSize = Vector2.new(320, 260), Parent = frame })
+	Ui.corner(18).Parent = frame
+	Ui.stroke(5).Parent = frame
+	local header = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = color, Parent = frame })
+	Ui.corner(18).Parent = header
+	local titleLabel = Ui.label({ Text = title, Size = UDim2.new(1, -120, 1, -10), Position = UDim2.new(0, 16, 0, 5), TextXAlignment = Enum.TextXAlignment.Left, Parent = header })
+	local body = Ui.new("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0, 62), Size = UDim2.new(1, -24, 1, -74), Parent = frame })
+	local uiScale = Ui.new("UIScale", { Scale = 1, Parent = frame })
+
+	local panel: Panel
+	local onOpen = Instance.new("BindableEvent")
+	local function close()
+		frame.Visible = false
+		if openPanel == panel then
+			openPanel = nil
+		end
+	end
+	local function open()
+		if openPanel and openPanel ~= panel then
+			openPanel.Close()
+		end
+		openPanel = panel
+		frame.Visible = true
+		uiScale.Scale = 0.8
+		TweenService:Create(uiScale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		onOpen:Fire()
+	end
+	panel = {
+		Frame = frame,
+		Body = body,
+		Title = titleLabel,
+		Open = open,
+		Close = close,
+		Toggle = function()
+			if frame.Visible then
+				close()
+			else
+				open()
+			end
+		end,
+		IsOpen = function()
+			return frame.Visible
+		end,
+		OnOpen = onOpen,
+	}
+	Ui.button({ Text = "X", BackgroundColor3 = Ui.Colors.Red, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), Size = UDim2.fromOffset(40, 40), Parent = header }, close)
+	return panel
+end
+
+function Ui.scroll(parent: Instance, props: { [string]: any }?): ScrollingFrame
+	local defaults = {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 8,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		BorderSizePixel = 0,
+		Parent = parent,
+	}
+	if props then
+		for k, v in props do
+			defaults[k] = v
+		end
+	end
+	return Ui.new("ScrollingFrame", defaults)
+end
+
+function Ui.clear(container: Instance)
+	for _, c in container:GetChildren() do
+		if not c:IsA("UIGridStyleLayout") and not c:IsA("UIPadding") and not c:IsA("UIListLayout") then
+			c:Destroy()
+		end
+	end
+end
+
+return Ui
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="Workspace" referent="29">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <float name="Gravity">196.2</float>
+      <bool name="NeedsPivotMigration">false</bool>
+      <bool name="StreamingEnabled">false</bool>
+    </Properties>
+  </Item>
+</roblox>
