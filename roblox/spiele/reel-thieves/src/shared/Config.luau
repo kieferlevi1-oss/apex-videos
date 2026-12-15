@@ -9,7 +9,7 @@ local Config = {}
 
 Config.GameName = "Reel Thieves"
 Config.DataStoreName = "ReelThieves_v1"
-Config.Version = "1.1.0"
+Config.Version = "1.2.0"
 
 ------------------------------------------------------------------------
 -- Wirtschaft
@@ -17,7 +17,7 @@ Config.Version = "1.1.0"
 Config.StartCash = 100
 Config.IncomeRate = 0.05 -- Fisch im Aquarium bringt pro Sekunde 5 % seines Werts
 Config.BaseTanks = 10
-Config.MaxTanks = 25 -- 10 Basis + bis zu 10 durch Rebirths + 5 durch Gamepass
+Config.MaxTanks = 25 -- 10 Basis + 5 Rebirths + 5 Ausbau + 5 Gamepass
 Config.BagSize = 60
 Config.PlotCount = 8 -- Servergröße in Roblox auf 8 stellen
 Config.IndexBonusPerFish = 0.02 -- +2 % Einkommen pro entdeckter Fischart
@@ -28,7 +28,7 @@ Config.Rebirth = {
 	Growth = 5,
 	CashBonus = 0.5, -- +50 % Einkommen pro Rebirth
 	ExtraTankPerRebirth = 1,
-	MaxExtraTanks = 10,
+	MaxExtraTanks = 5,
 }
 
 ------------------------------------------------------------------------
@@ -68,6 +68,7 @@ Config.Rarities = {
 	{ Id = "Legendary", Weight = 2, Color = Color3.fromRGB(255, 190, 40), LuckPower = 1.1, Difficulty = 1.65 },
 	{ Id = "Mythic", Weight = 0.45, Color = Color3.fromRGB(255, 60, 120), LuckPower = 1.2, Difficulty = 1.9 },
 	{ Id = "Secret", Weight = 0.05, Color = Color3.fromRGB(20, 255, 230), LuckPower = 1.3, Difficulty = 2.2 },
+	{ Id = "Celestial", Weight = 0.0015, Color = Color3.fromRGB(255, 245, 150), LuckPower = 1.2, Difficulty = 2.4 },
 } :: { Rarity }
 
 export type Zone = { Id: string, Name: string, Luck: number, Rebirths: number }
@@ -100,28 +101,80 @@ Config.Fish = {
 	{ Id = "puddle_perch", Name = "Puddle Perch", Rarity = "Common", Value = 10, MinW = 0.3, MaxW = 1.5, Color = Color3.fromRGB(150, 190, 120), Accent = Color3.fromRGB(90, 130, 70), Size = 1, Zones = ALL },
 	{ Id = "sockfish", Name = "Sockfish", Rarity = "Common", Value = 14, MinW = 0.4, MaxW = 2, Color = Color3.fromRGB(230, 230, 240), Accent = Color3.fromRGB(220, 60, 60), Size = 1, Zones = ALL },
 	{ Id = "bubble_minnow", Name = "Bubble Minnow", Rarity = "Common", Value = 18, MinW = 0.2, MaxW = 1, Color = Color3.fromRGB(150, 220, 255), Accent = Color3.fromRGB(255, 255, 255), Size = 0.8, Zones = ALL },
+	{ Id = "pebble_goby", Name = "Pebble Goby", Rarity = "Common", Value = 12, MinW = 0.2, MaxW = 1.2, Color = Color3.fromRGB(150,150,145), Accent = Color3.fromRGB(95,95,100), Size = 0.8, Zones = ALL },
+	{ Id = "leaf_loach", Name = "Leaf Loach", Rarity = "Common", Value = 16, MinW = 0.3, MaxW = 1.4, Color = Color3.fromRGB(120,200,80), Accent = Color3.fromRGB(70,120,40), Size = 0.9, Zones = ALL },
+	{ Id = "cookie_chub", Name = "Cookie Chub", Rarity = "Common", Value = 20, MinW = 0.5, MaxW = 2.5, Color = Color3.fromRGB(205,150,90), Accent = Color3.fromRGB(90,55,30), Size = 1, Zones = ALL },
+	{ Id = "mud_minnow", Name = "Mud Minnow", Rarity = "Common", Value = 11, MinW = 0.2, MaxW = 1, Color = Color3.fromRGB(125, 95, 65), Accent = Color3.fromRGB(190, 160, 115), Size = 0.8, Zones = ALL },
+	{ Id = "button_blenny", Name = "Button Blenny", Rarity = "Common", Value = 13, MinW = 0.2, MaxW = 1.1, Color = Color3.fromRGB(90, 130, 200), Accent = Color3.fromRGB(240, 225, 190), Size = 0.8, Zones = ALL },
+	{ Id = "noodle_smelt", Name = "Noodle Smelt", Rarity = "Common", Value = 15, MinW = 0.1, MaxW = 0.8, Color = Color3.fromRGB(245, 220, 150), Accent = Color3.fromRGB(225, 150, 70), Size = 0.8, Zones = ALL },
+	{ Id = "raindrop_roach", Name = "Raindrop Roach", Rarity = "Common", Value = 17, MinW = 0.3, MaxW = 1.6, Color = Color3.fromRGB(85, 145, 190), Accent = Color3.fromRGB(185, 215, 235), Size = 0.9, Zones = ALL },
+	{ Id = "potato_plaice", Name = "Potato Plaice", Rarity = "Common", Value = 22, MinW = 0.6, MaxW = 3, Color = Color3.fromRGB(200, 170, 105), Accent = Color3.fromRGB(140, 110, 65), Size = 1.1, Zones = ALL },
 	-- Uncommon
 	{ Id = "banana_bass", Name = "Banana Bass", Rarity = "Uncommon", Value = 60, MinW = 1, MaxW = 4, Color = Color3.fromRGB(255, 225, 70), Accent = Color3.fromRGB(120, 90, 30), Size = 1.2, Zones = ALL },
 	{ Id = "grumpy_carp", Name = "Grumpy Carp", Rarity = "Uncommon", Value = 85, MinW = 2, MaxW = 6, Color = Color3.fromRGB(200, 120, 60), Accent = Color3.fromRGB(110, 60, 30), Size = 1.3, Zones = ALL },
 	{ Id = "disco_guppy", Name = "Disco Guppy", Rarity = "Uncommon", Value = 110, MinW = 0.3, MaxW = 1.2, Color = Color3.fromRGB(255, 100, 220), Accent = Color3.fromRGB(100, 240, 255), Size = 0.9, Zones = ALL },
+	{ Id = "melon_mullet", Name = "Melon Mullet", Rarity = "Uncommon", Value = 70, MinW = 1, MaxW = 4, Color = Color3.fromRGB(70,180,80), Accent = Color3.fromRGB(255,90,100), Size = 1.2, Zones = ALL },
+	{ Id = "bandit_barbel", Name = "Bandit Barbel", Rarity = "Uncommon", Value = 95, MinW = 1.5, MaxW = 5, Color = Color3.fromRGB(120,120,130), Accent = Color3.fromRGB(30,30,35), Size = 1.2, Zones = ALL },
+	{ Id = "cloud_cod", Name = "Cloud Cod", Rarity = "Uncommon", Value = 125, MinW = 1, MaxW = 4, Color = Color3.fromRGB(240,245,255), Accent = Color3.fromRGB(170,200,240), Size = 1.2, Zones = ALL },
+	{ Id = "pickle_perch", Name = "Pickle Perch", Rarity = "Uncommon", Value = 65, MinW = 0.8, MaxW = 3, Color = Color3.fromRGB(110, 150, 50), Accent = Color3.fromRGB(200, 220, 110), Size = 1.1, Zones = ALL },
+	{ Id = "paper_pike", Name = "Paper Pike", Rarity = "Uncommon", Value = 80, MinW = 0.5, MaxW = 2.5, Color = Color3.fromRGB(250, 248, 235), Accent = Color3.fromRGB(70, 110, 200), Size = 1.2, Zones = ALL },
+	{ Id = "traffic_tetra", Name = "Traffic Tetra", Rarity = "Uncommon", Value = 100, MinW = 0.3, MaxW = 1.4, Color = Color3.fromRGB(255, 120, 30), Accent = Color3.fromRGB(250, 250, 250), Size = 0.9, Zones = ALL },
+	{ Id = "soda_snapper", Name = "Soda Snapper", Rarity = "Uncommon", Value = 115, MinW = 1, MaxW = 4.5, Color = Color3.fromRGB(130, 40, 40), Accent = Color3.fromRGB(255, 205, 150), Size = 1.2, Zones = ALL },
+	{ Id = "mossy_mackerel", Name = "Mossy Mackerel", Rarity = "Uncommon", Value = 140, MinW = 1.5, MaxW = 5, Color = Color3.fromRGB(60, 100, 70), Accent = Color3.fromRGB(150, 200, 90), Size = 1.3, Zones = ALL },
 	-- Rare
 	{ Id = "toaster_trout", Name = "Toaster Trout", Rarity = "Rare", Value = 400, MinW = 2, MaxW = 7, Color = Color3.fromRGB(190, 190, 200), Accent = Color3.fromRGB(255, 140, 40), Size = 1.4, Zones = ALL },
 	{ Id = "jelly_pike", Name = "Jelly Pike", Rarity = "Rare", Value = 550, MinW = 3, MaxW = 9, Color = Color3.fromRGB(255, 120, 160), Accent = Color3.fromRGB(255, 220, 230), Size = 1.5, Zones = ALL },
 	{ Id = "neon_eel", Name = "Neon Eel", Rarity = "Rare", Value = 750, MinW = 1, MaxW = 5, Color = Color3.fromRGB(60, 255, 140), Accent = Color3.fromRGB(20, 80, 50), Size = 1.6, Zones = ALL },
+	{ Id = "pixel_piranha", Name = "Pixel Piranha", Rarity = "Rare", Value = 480, MinW = 1, MaxW = 4, Color = Color3.fromRGB(230,60,60), Accent = Color3.fromRGB(60,60,220), Size = 1.3, Zones = ALL },
+	{ Id = "honey_hake", Name = "Honey Hake", Rarity = "Rare", Value = 650, MinW = 2, MaxW = 8, Color = Color3.fromRGB(255,180,40), Accent = Color3.fromRGB(90,60,20), Size = 1.4, Zones = ALL },
+	{ Id = "ghost_grouper", Name = "Ghost Grouper", Rarity = "Rare", Value = 900, MinW = 4, MaxW = 12, Color = Color3.fromRGB(225,240,240), Accent = Color3.fromRGB(140,170,200), Size = 1.6, Zones = DEEP },
+	{ Id = "popcorn_pollock", Name = "Popcorn Pollock", Rarity = "Rare", Value = 420, MinW = 1, MaxW = 5, Color = Color3.fromRGB(255, 245, 205), Accent = Color3.fromRGB(225, 50, 50), Size = 1.3, Zones = ALL },
+	{ Id = "zebra_zander", Name = "Zebra Zander", Rarity = "Rare", Value = 500, MinW = 2, MaxW = 8, Color = Color3.fromRGB(245, 245, 245), Accent = Color3.fromRGB(25, 25, 30), Size = 1.5, Zones = ALL },
+	{ Id = "candy_char", Name = "Candy Char", Rarity = "Rare", Value = 600, MinW = 1, MaxW = 6, Color = Color3.fromRGB(255, 150, 210), Accent = Color3.fromRGB(120, 235, 200), Size = 1.4, Zones = ALL },
+	{ Id = "coral_clownfish", Name = "Coral Clownfish", Rarity = "Rare", Value = 700, MinW = 0.5, MaxW = 3, Color = Color3.fromRGB(255, 110, 85), Accent = Color3.fromRGB(255, 240, 230), Size = 1.2, Zones = ALL },
+	{ Id = "ninja_needlefish", Name = "Ninja Needlefish", Rarity = "Rare", Value = 850, MinW = 2, MaxW = 7, Color = Color3.fromRGB(35, 35, 45), Accent = Color3.fromRGB(220, 40, 50), Size = 1.5, Zones = DEEP },
+	{ Id = "midnight_mackerel", Name = "Midnight Mackerel", Rarity = "Rare", Value = 1000, MinW = 3, MaxW = 10, Color = Color3.fromRGB(25, 35, 90), Accent = Color3.fromRGB(150, 170, 255), Size = 1.6, Zones = DEEP },
 	-- Epic
 	{ Id = "captain_cod", Name = "Captain Cod", Rarity = "Epic", Value = 2500, MinW = 5, MaxW = 15, Color = Color3.fromRGB(70, 90, 160), Accent = Color3.fromRGB(240, 240, 240), Size = 1.8, Zones = ALL },
 	{ Id = "frost_fang", Name = "Frost Fang", Rarity = "Epic", Value = 3500, MinW = 4, MaxW = 12, Color = Color3.fromRGB(180, 235, 255), Accent = Color3.fromRGB(60, 120, 200), Size = 1.8, Zones = DEEP },
 	{ Id = "lava_koi", Name = "Lava Koi", Rarity = "Epic", Value = 5000, MinW = 3, MaxW = 10, Color = Color3.fromRGB(255, 90, 30), Accent = Color3.fromRGB(255, 220, 60), Size = 1.7, Zones = DEEP },
+	{ Id = "wizard_wrasse", Name = "Wizard Wrasse", Rarity = "Epic", Value = 3000, MinW = 3, MaxW = 9, Color = Color3.fromRGB(100,60,200), Accent = Color3.fromRGB(255,220,80), Size = 1.7, Zones = ALL },
+	{ Id = "cactus_puffer", Name = "Cactus Puffer", Rarity = "Epic", Value = 4200, MinW = 2, MaxW = 9, Color = Color3.fromRGB(60,160,80), Accent = Color3.fromRGB(255,150,200), Size = 1.6, Zones = DEEP },
+	{ Id = "robo_ray", Name = "Robo Ray", Rarity = "Epic", Value = 6500, MinW = 8, MaxW = 20, Color = Color3.fromRGB(150,160,175), Accent = Color3.fromRGB(60,230,255), Size = 1.9, Zones = DEEP },
+	{ Id = "samurai_salmon", Name = "Samurai Salmon", Rarity = "Epic", Value = 2800, MinW = 4, MaxW = 14, Color = Color3.fromRGB(190, 35, 45), Accent = Color3.fromRGB(235, 195, 90), Size = 1.8, Zones = ALL },
+	{ Id = "toxic_tilapia", Name = "Toxic Tilapia", Rarity = "Epic", Value = 3800, MinW = 3, MaxW = 11, Color = Color3.fromRGB(170, 255, 40), Accent = Color3.fromRGB(90, 35, 130), Size = 1.7, Zones = DEEP },
+	{ Id = "ruby_rockfish", Name = "Ruby Rockfish", Rarity = "Epic", Value = 4600, MinW = 5, MaxW = 16, Color = Color3.fromRGB(215, 20, 75), Accent = Color3.fromRGB(255, 150, 175), Size = 1.8, Zones = DEEP },
+	{ Id = "astro_angler", Name = "Astro Angler", Rarity = "Epic", Value = 5800, MinW = 6, MaxW = 18, Color = Color3.fromRGB(235, 235, 245), Accent = Color3.fromRGB(255, 125, 40), Size = 1.9, Zones = DEEP },
+	{ Id = "vampire_viperfish", Name = "Vampire Viperfish", Rarity = "Epic", Value = 8000, MinW = 4, MaxW = 15, Color = Color3.fromRGB(55, 10, 25), Accent = Color3.fromRGB(200, 20, 40), Size = 1.9, Zones = ABYSS },
 	-- Legendary
 	{ Id = "golden_gulper", Name = "Golden Gulper", Rarity = "Legendary", Value = 20000, MinW = 10, MaxW = 30, Color = Color3.fromRGB(255, 200, 50), Accent = Color3.fromRGB(255, 250, 200), Size = 2.2, Zones = ALL },
 	{ Id = "thunder_tuna", Name = "Thunder Tuna", Rarity = "Legendary", Value = 32000, MinW = 20, MaxW = 60, Color = Color3.fromRGB(70, 70, 200), Accent = Color3.fromRGB(255, 255, 90), Size = 2.4, Zones = DEEP },
 	{ Id = "moon_ray", Name = "Moon Ray", Rarity = "Legendary", Value = 45000, MinW = 15, MaxW = 40, Color = Color3.fromRGB(200, 200, 255), Accent = Color3.fromRGB(110, 110, 180), Size = 2.4, Zones = DEEP },
+	{ Id = "sunset_sailfish", Name = "Sunset Sailfish", Rarity = "Legendary", Value = 26000, MinW = 15, MaxW = 50, Color = Color3.fromRGB(255,120,70), Accent = Color3.fromRGB(130,50,160), Size = 2.3, Zones = ALL },
+	{ Id = "phantom_marlin", Name = "Phantom Marlin", Rarity = "Legendary", Value = 55000, MinW = 25, MaxW = 80, Color = Color3.fromRGB(60,50,90), Accent = Color3.fromRGB(180,255,220), Size = 2.5, Zones = DEEP },
+	{ Id = "magma_manta", Name = "Magma Manta", Rarity = "Legendary", Value = 75000, MinW = 30, MaxW = 90, Color = Color3.fromRGB(70,30,30), Accent = Color3.fromRGB(255,110,20), Size = 2.5, Zones = ABYSS },
+	{ Id = "pharaoh_puffer", Name = "Pharaoh Puffer", Rarity = "Legendary", Value = 23000, MinW = 12, MaxW = 35, Color = Color3.fromRGB(235, 190, 70), Accent = Color3.fromRGB(25, 90, 170), Size = 2.2, Zones = ALL },
+	{ Id = "storm_sturgeon", Name = "Storm Sturgeon", Rarity = "Legendary", Value = 38000, MinW = 30, MaxW = 100, Color = Color3.fromRGB(80, 95, 120), Accent = Color3.fromRGB(120, 225, 255), Size = 2.5, Zones = DEEP },
+	{ Id = "phoenix_flounder", Name = "Phoenix Flounder", Rarity = "Legendary", Value = 65000, MinW = 15, MaxW = 45, Color = Color3.fromRGB(255, 70, 30), Accent = Color3.fromRGB(255, 215, 70), Size = 2.4, Zones = DEEP },
+	{ Id = "diamond_dorado", Name = "Diamond Dorado", Rarity = "Legendary", Value = 90000, MinW = 20, MaxW = 70, Color = Color3.fromRGB(205, 245, 255), Accent = Color3.fromRGB(90, 215, 190), Size = 2.5, Zones = ABYSS },
 	-- Mythic
 	{ Id = "kraken_jr", Name = "Kraken Jr.", Rarity = "Mythic", Value = 200000, MinW = 40, MaxW = 120, Color = Color3.fromRGB(160, 40, 90), Accent = Color3.fromRGB(255, 170, 200), Size = 2.8, Zones = DEEP },
 	{ Id = "crystal_leviathan", Name = "Crystal Leviathan", Rarity = "Mythic", Value = 350000, MinW = 60, MaxW = 200, Color = Color3.fromRGB(150, 255, 255), Accent = Color3.fromRGB(80, 160, 255), Size = 3, Zones = DEEP },
+	{ Id = "aurora_dragonfish", Name = "Aurora Dragonfish", Rarity = "Mythic", Value = 500000, MinW = 50, MaxW = 160, Color = Color3.fromRGB(70,255,190), Accent = Color3.fromRGB(190,90,255), Size = 3, Zones = DEEP },
+	{ Id = "clockwork_colossus", Name = "Clockwork Colossus", Rarity = "Mythic", Value = 750000, MinW = 120, MaxW = 400, Color = Color3.fromRGB(190,130,60), Accent = Color3.fromRGB(70,220,210), Size = 3.1, Zones = ABYSS },
+	{ Id = "dragon_arowana", Name = "Dragon Arowana", Rarity = "Mythic", Value = 420000, MinW = 60, MaxW = 180, Color = Color3.fromRGB(200, 25, 25), Accent = Color3.fromRGB(255, 190, 40), Size = 3, Zones = DEEP },
+	{ Id = "titan_turbot", Name = "Titan Turbot", Rarity = "Mythic", Value = 900000, MinW = 150, MaxW = 500, Color = Color3.fromRGB(70, 85, 75), Accent = Color3.fromRGB(255, 130, 50), Size = 3.2, Zones = ABYSS },
 	-- Secret
 	{ Id = "void_whale", Name = "Void Whale", Rarity = "Secret", Value = 2500000, MinW = 500, MaxW = 2000, Color = Color3.fromRGB(25, 10, 45), Accent = Color3.fromRGB(170, 80, 255), Size = 3.6, Zones = ABYSS },
 	{ Id = "shark_king", Name = "Ancient Shark King", Rarity = "Secret", Value = 4000000, MinW = 300, MaxW = 1200, Color = Color3.fromRGB(90, 100, 110), Accent = Color3.fromRGB(255, 215, 0), Size = 3.6, Zones = ABYSS },
+	{ Id = "time_eater", Name = "Time Eater", Rarity = "Secret", Value = 6000000, MinW = 400, MaxW = 1500, Color = Color3.fromRGB(240,235,210), Accent = Color3.fromRGB(60,40,120), Size = 3.6, Zones = ABYSS },
+	{ Id = "glitch_goliath", Name = "Glitch Goliath", Rarity = "Secret", Value = 8000000, MinW = 600, MaxW = 2500, Color = Color3.fromRGB(20,20,25), Accent = Color3.fromRGB(0,255,120), Size = 3.7, Zones = ABYSS },
+	{ Id = "shadow_megalodon", Name = "Shadow Megalodon", Rarity = "Secret", Value = 10000000, MinW = 800, MaxW = 3000, Color = Color3.fromRGB(30, 35, 50), Accent = Color3.fromRGB(255, 45, 65), Size = 3.7, Zones = ABYSS },
+	{ Id = "quantum_coelacanth", Name = "Quantum Coelacanth", Rarity = "Secret", Value = 12000000, MinW = 500, MaxW = 2200, Color = Color3.fromRGB(40, 90, 255), Accent = Color3.fromRGB(255, 80, 220), Size = 3.7, Zones = ABYSS },
+	-- Celestial (extrem selten)
+	{ Id = "star_serpent", Name = "Star Serpent", Rarity = "Celestial", Value = 40000000, MinW = 1000, MaxW = 4000, Color = Color3.fromRGB(90,110,255), Accent = Color3.fromRGB(255,245,170), Size = 3.8, Zones = DEEP },
+	{ Id = "galaxy_emperor", Name = "Galaxy Emperor", Rarity = "Celestial", Value = 100000000, MinW = 3000, MaxW = 12000, Color = Color3.fromRGB(60,20,120), Accent = Color3.fromRGB(255,120,240), Size = 4, Zones = ABYSS },
+	{ Id = "tom_fisch", Name = "Tom Fisch", Rarity = "Celestial", Value = 250000000, MinW = 5000, MaxW = 20000, Color = Color3.fromRGB(255, 200, 60), Accent = Color3.fromRGB(60, 210, 255), Size = 4, Zones = ABYSS },
 } :: { FishDef }
 
 export type Mutation = { Id: string, Mult: number, Chance: number, Color: Color3?, Material: Enum.Material? }
@@ -145,7 +198,7 @@ export type Rod = {
 	Speed: number,
 	Control: number, -- Breite des Fangbalkens (0..1)
 	Color: Color3,
-	Source: string, -- "Shop", "Code", "Referral", "GamePass"
+	Source: string, -- "Shop", "Code", "Referral", "GamePass", "Award"
 }
 
 Config.Rods = {
@@ -160,6 +213,7 @@ Config.Rods = {
 	{ Id = "tiktok", Name = "TikTok Rod", Price = nil, Luck = 1.8, Speed = 1.5, Control = 0.31, Color = Color3.fromRGB(255, 40, 90), Source = "Code" },
 	{ Id = "friend", Name = "Friendship Rod", Price = nil, Luck = 2.2, Speed = 1.5, Control = 0.32, Color = Color3.fromRGB(255, 160, 210), Source = "Referral" },
 	{ Id = "mythic", Name = "Mythic Rod", Price = nil, Luck = 5, Speed = 2, Control = 0.35, Color = Color3.fromRGB(255, 60, 120), Source = "GamePass" },
+	{ Id = "collector", Name = "Collector Rod", Price = nil, Luck = 6, Speed = 2, Control = 0.36, Color = Color3.fromRGB(255, 245, 150), Source = "Award" },
 } :: { Rod }
 
 ------------------------------------------------------------------------
@@ -203,6 +257,59 @@ Config.PlaytimeRewards = {
 	{ Minutes = 60, MysteryBait = 1 },
 	{ Minutes = 120, Cash = 50000 },
 }
+
+------------------------------------------------------------------------
+-- Auszeichnungen. Stat siehe FishLogic.AwardProgress. Cash wächst mit den Rebirths.
+------------------------------------------------------------------------
+export type Reward = { Cash: number?, Rod: string?, LuckMinutes: number?, MysteryBait: number? }
+export type Award = { Id: string, Icon: string, Name: string, Text: string, Stat: string, Rarity: string?, Goal: number, Reward: Reward }
+
+Config.Awards = {
+	{ Id = "catch10", Icon = "🎣", Name = "First Nibbles", Text = "Catch 10 fish", Stat = "Caught", Goal = 10, Reward = { Cash = 500 } },
+	{ Id = "catch100", Icon = "🎣", Name = "Dock Regular", Text = "Catch 100 fish", Stat = "Caught", Goal = 100, Reward = { Cash = 5000, LuckMinutes = 10 } },
+	{ Id = "catch500", Icon = "🎣", Name = "Reel Master", Text = "Catch 500 fish", Stat = "Caught", Goal = 500, Reward = { Cash = 50000, MysteryBait = 2 } },
+	{ Id = "catch2500", Icon = "🎣", Name = "Lake Legend", Text = "Catch 2,500 fish", Stat = "Caught", Goal = 2500, Reward = { Cash = 500000, MysteryBait = 5 } },
+	{ Id = "book10", Icon = "📖", Name = "Fish Fan", Text = "Discover 10 species", Stat = "Species", Goal = 10, Reward = { Cash = 5000 } },
+	{ Id = "book20", Icon = "📖", Name = "Fish Expert", Text = "Discover 20 species", Stat = "Species", Goal = 20, Reward = { Cash = 50000, MysteryBait = 1 } },
+	{ Id = "book30", Icon = "📖", Name = "Fish Professor", Text = "Discover 30 species", Stat = "Species", Goal = 30, Reward = { Rod = "collector" } },
+	{ Id = "book50", Icon = "📖", Name = "Fish Genius", Text = "Discover 50 species", Stat = "Species", Goal = 50, Reward = { Cash = 5000000, MysteryBait = 5 } },
+	{ Id = "bookAll", Icon = "👑", Name = "Book Complete", Text = "Discover every species", Stat = "Species", Goal = #Config.Fish, Reward = { Cash = 100000000, MysteryBait = 10 } },
+	{ Id = "legendary1", Icon = "⭐", Name = "Living Legend", Text = "Catch a Legendary or better", Stat = "Rarity", Rarity = "Legendary", Goal = 1, Reward = { Cash = 10000, LuckMinutes = 15 } },
+	{ Id = "mythic1", Icon = "🔥", Name = "Myth Hunter", Text = "Catch a Mythic or better", Stat = "Rarity", Rarity = "Mythic", Goal = 1, Reward = { Cash = 100000, MysteryBait = 2 } },
+	{ Id = "secret1", Icon = "🤫", Name = "Secret Keeper", Text = "Catch a Secret or better", Stat = "Rarity", Rarity = "Secret", Goal = 1, Reward = { Cash = 1000000, MysteryBait = 5 } },
+	{ Id = "celestial1", Icon = "🌌", Name = "Touched the Stars", Text = "Catch a Celestial fish", Stat = "Rarity", Rarity = "Celestial", Goal = 1, Reward = { Cash = 25000000, MysteryBait = 10 } },
+	{ Id = "steal1", Icon = "🦝", Name = "Sticky Fingers", Text = "Steal a fish", Stat = "Steals", Goal = 1, Reward = { Cash = 1000 } },
+	{ Id = "steal25", Icon = "🦝", Name = "Master Thief", Text = "Steal 25 fish", Stat = "Steals", Goal = 25, Reward = { Cash = 100000, LuckMinutes = 30 } },
+	{ Id = "earn1m", Icon = "💰", Name = "Millionaire", Text = "Earn $1M in total", Stat = "Earned", Goal = 1000000, Reward = { Cash = 50000 } },
+	{ Id = "earn1b", Icon = "💰", Name = "Billionaire", Text = "Earn $1B in total", Stat = "Earned", Goal = 1000000000, Reward = { Cash = 25000000, MysteryBait = 3 } },
+	{ Id = "rebirth1", Icon = "♻️", Name = "Fresh Start", Text = "Rebirth once", Stat = "Rebirths", Goal = 1, Reward = { Cash = 5000, LuckMinutes = 15 } },
+	{ Id = "rebirth5", Icon = "♻️", Name = "Reborn", Text = "Rebirth 5 times", Stat = "Rebirths", Goal = 5, Reward = { Cash = 100000, MysteryBait = 3 } },
+	{ Id = "base10", Icon = "🏠", Name = "Home Improver", Text = "Buy 10 base upgrades", Stat = "Upgrades", Goal = 10, Reward = { Cash = 25000, LuckMinutes = 15 } },
+} :: { Award }
+
+------------------------------------------------------------------------
+-- Basis-Ausbau (bleibt beim Rebirth erhalten). Preis = Cost * Growth ^ Stufe
+------------------------------------------------------------------------
+export type Upgrade = { Id: string, Icon: string, Name: string, Text: string, Max: number, Cost: number, Growth: number, Step: number }
+
+Config.Upgrades = {
+	{ Id = "Filter", Icon = "💧", Name = "Water Filter", Text = "+10% fish income per level", Max = 8, Cost = 2000, Growth = 3.5, Step = 0.1 },
+	{ Id = "Tanks", Icon = "🐠", Name = "Extra Tanks", Text = "+1 aquarium slot per level", Max = 5, Cost = 5000, Growth = 6, Step = 1 },
+	{ Id = "Lock", Icon = "🔒", Name = "Strong Lock", Text = "+10s base lock per level", Max = 6, Cost = 3000, Growth = 3, Step = 10 },
+	{ Id = "Sticky", Icon = "🍯", Name = "Sticky Floor", Text = "Thieves run slower with your fish", Max = 5, Cost = 4000, Growth = 4, Step = 0.5 },
+	{ Id = "Night", Icon = "🌙", Name = "Night Pump", Text = "+10% offline earnings per level", Max = 5, Cost = 4000, Growth = 4, Step = 0.1 },
+} :: { Upgrade }
+
+-- Aussehen der Basis nach gekauften Stufen insgesamt
+export type Look = { At: number, Name: string, Material: Enum.Material, Floor: Color3?, Trim: Color3? }
+
+Config.BaseLooks = {
+	{ At = 0, Name = "Wood", Material = Enum.Material.WoodPlanks, Floor = nil, Trim = nil },
+	{ At = 5, Name = "Stone", Material = Enum.Material.Slate, Floor = Color3.fromRGB(150, 155, 165), Trim = Color3.fromRGB(210, 215, 225) },
+	{ At = 12, Name = "Marble", Material = Enum.Material.Marble, Floor = Color3.fromRGB(240, 238, 230), Trim = Color3.fromRGB(90, 190, 255) },
+	{ At = 20, Name = "Gold", Material = Enum.Material.Foil, Floor = Color3.fromRGB(235, 185, 70), Trim = Color3.fromRGB(255, 225, 110) },
+	{ At = 29, Name = "Galaxy", Material = Enum.Material.Glacier, Floor = Color3.fromRGB(75, 45, 140), Trim = Color3.fromRGB(255, 120, 240) },
+} :: { Look }
 
 Config.Friends = {
 	BoostPerFriend = 0.1, -- +10 % Geld pro Freund im Server
@@ -283,6 +390,15 @@ for _, m in Config.Mutations do
 	Config.MutationById[m.Id] = m
 end
 
+Config.AwardById = {} :: { [string]: Award }
+for _, a in Config.Awards do
+	Config.AwardById[a.Id] = a
+end
+Config.UpgradeById = {} :: { [string]: Upgrade }
+for _, u in Config.Upgrades do
+	Config.UpgradeById[u.Id] = u
+end
+
 Config.Tutorial = {
 	"Welcome to REEL THIEVES! 🎣",
 	"Walk onto a dock. HOLD click (or Q) and let go to cast!",
@@ -290,6 +406,7 @@ Config.Tutorial = {
 	"Put fish in your aquarium (🎒 Bag) – they earn cash every second.",
 	"Step on the GREEN pad at your base to collect cash.",
 	"Steal fish from other bases… and lock yours with the RED button!",
+	"Fill your Fish Book, claim Awards and upgrade your Base! 🏆",
 }
 
 return Config

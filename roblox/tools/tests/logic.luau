@@ -132,8 +132,8 @@ local item = { Uid = "1", Id = "puddle_perch", W = 0.9, M = "" }
 check(FishLogic.Value(item) == 10, "Durchschnittsgewicht = Grundwert")
 item.M = "Golden"
 check(FishLogic.Value(item) == 20, "Golden verdoppelt")
-check(FishLogic.TankSlots(0, false) == 10, "10 Aquarien zum Start")
-check(FishLogic.TankSlots(30, true) == Config.MaxTanks, "Aquarien gedeckelt")
+check(FishLogic.TankSlots(0, false, 0) == 10, "10 Aquarien zum Start")
+check(FishLogic.TankSlots(30, true, 5) == Config.MaxTanks, "Aquarien gedeckelt")
 check(FishLogic.RebirthCost(1) == Config.Rebirth.BaseCost * Config.Rebirth.Growth, "Rebirth-Kosten")
 
 -- Wirtschaft grob: Payback der Ruten

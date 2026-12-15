@@ -18,6 +18,8 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
 local Ui = require(script.Parent.Ui)
 local Fishing = require(script.Parent.Fishing)
+local FishBook = require(script.Parent.FishBook)
+local Progress = require(script.Parent.Progress)
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -122,8 +124,8 @@ Ui.stroke(4).Parent = cashPill
 local cashLabel = Ui.label({ Text = "💰 $0", Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 2), TextColor3 = Color3.fromRGB(140, 255, 140), Parent = cashPill })
 local incomeLabel = Ui.label({ Text = "+$0/s", Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 34), TextColor3 = C.Sub, Parent = cashPill })
 
--- Boosts oben links neben der Seitenleiste (rechts liegt die Roblox-Spielerliste)
-local boostList = Ui.new("Frame", { Position = UDim2.fromOffset(94, 8), Size = UDim2.fromOffset(155, 200), BackgroundTransparency = 1, Parent = screen })
+-- Boosts oben links (rechts liegt die Roblox-Spielerliste)
+local boostList = Ui.new("Frame", { Position = UDim2.fromOffset(174, 66), Size = UDim2.fromOffset(155, 200), BackgroundTransparency = 1, Parent = screen })
 Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = boostList })
 
 local function boostRow(order: number, color: Color3): TextLabel
@@ -142,7 +144,9 @@ local nextEventRow = boostRow(7, C.Sub)
 ------------------------------------------------------------------------
 local bagPanel = Ui.panel(screen, "🎒 Bag", C.Blue)
 local shopPanel = Ui.panel(screen, "🛒 Shop", C.Gold)
-local indexPanel = Ui.panel(screen, "📖 Fish Index", C.Purple)
+local indexPanel = Ui.panel(screen, "📖 Fish Book", C.Purple)
+local awardsPanel = Ui.panel(screen, "🏆 Awards", C.Gold)
+local basePanel = Ui.panel(screen, "🏠 Base Upgrades", C.Green)
 local rewardsPanel = Ui.panel(screen, "🎁 Rewards", C.Pink)
 local rebirthPanel = Ui.panel(screen, "♻️ Rebirth", Color3.fromRGB(120, 70, 220))
 
@@ -273,6 +277,7 @@ local SOURCE_TEXT = {
 	Code = "🎟️ Secret code (check our TikTok!)",
 	Referral = "💌 Invite " .. Config.Friends.ReferralRodAt .. " friends",
 	GamePass = "💎 Game pass",
+	Award = "🏆 Discover 30 species",
 }
 
 renderShop = function()
@@ -305,6 +310,8 @@ renderShop = function()
 						if id > 0 then
 							MarketplaceService:PromptGamePassPurchase(player, id)
 						end
+					elseif rod.Source == "Award" then
+						awardsPanel.Open()
 					else
 						rewardsPanel.Open()
 					end
@@ -357,32 +364,11 @@ end
 ------------------------------------------------------------------------
 -- Index
 ------------------------------------------------------------------------
-local indexHeader = Ui.label({ Text = "", Size = UDim2.new(1, 0, 0, 34), Parent = indexPanel.Body })
-local indexGrid = Ui.scroll(indexPanel.Body, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 1, -42) })
-Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(128, 70), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = indexGrid })
-Ui.padding(4).Parent = indexGrid
-
+local drawBook = FishBook.Init(indexPanel)
 local function renderIndex()
-	if not S then
-		return
+	if S then
+		drawBook(S)
 	end
-	Ui.clear(indexGrid)
-	local found = 0
-	for i, def in Config.Fish do
-		local known = S.Index[def.Id] == true
-		if known then
-			found += 1
-		end
-		local rarity = Config.RarityById[def.Rarity]
-		local cell = Ui.new("Frame", { BackgroundColor3 = if known then C.PanelLight else Color3.fromRGB(25, 28, 40), LayoutOrder = i, Parent = indexGrid })
-		Ui.corner(10).Parent = cell
-		local stroke = Ui.stroke(3)
-		stroke.Color = if known then rarity.Color else C.Grey
-		stroke.Parent = cell
-		Ui.label({ Text = if known then def.Name else "???", Size = UDim2.new(1, -8, 0.55, 0), Position = UDim2.fromOffset(4, 2), Parent = cell })
-		Ui.label({ Text = def.Rarity, TextColor3 = if known then rarity.Color else C.Grey, Position = UDim2.fromScale(0, 0.58), Size = UDim2.new(1, 0, 0.36, 0), Parent = cell })
-	end
-	indexHeader.Text = string.format("Discovered %d/%d  •  +%d%% cash bonus", found, #Config.Fish, math.floor(found * Config.IndexBonusPerFish * 100 + 0.5))
 end
 
 ------------------------------------------------------------------------
@@ -529,6 +515,22 @@ local function updateRewardTimers(): boolean
 end
 
 ------------------------------------------------------------------------
+-- Auszeichnungen und Basis-Ausbau
+------------------------------------------------------------------------
+local drawAwards, countAwards = Progress.Awards(awardsPanel, call, notify, rewardText)
+local drawUpgrades = Progress.Upgrades(basePanel, call, notify)
+local function renderAwards()
+	if S then
+		drawAwards(S)
+	end
+end
+local function renderUpgrades()
+	if S then
+		drawUpgrades(S)
+	end
+end
+
+------------------------------------------------------------------------
 -- Rebirth
 ------------------------------------------------------------------------
 local rebirthInfo = Ui.label({ Text = "", TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Size = UDim2.new(1, 0, 0.62, 0), TextScaled = true, Parent = rebirthPanel.Body })
@@ -557,10 +559,11 @@ local function renderRebirth()
 		end
 	end
 	rebirthInfo.Text = string.format(
-		"Rebirths: %d\nCost: %s\n✨ Cash x%.1f  •  +1 aquarium slot%s\n⚠️ Resets cash, bag and aquarium. Keeps rods, index and passes.",
+		"Rebirths: %d\nCost: %s\n✨ Cash x%.1f%s%s\n⚠️ Resets cash, bag and aquarium. Keeps rods, fish book, awards, base upgrades and passes.",
 		S.Rebirths,
 		Format.Cash(cost),
 		nextMult,
+		if S.Rebirths < Config.Rebirth.MaxExtraTanks then "  •  +1 aquarium slot" else "",
 		unlock
 	)
 	rebirthBar.Size = UDim2.fromScale(math.clamp(S.Cash / cost, 0, 1), 1)
@@ -570,25 +573,33 @@ end
 ------------------------------------------------------------------------
 -- Linke Knopfleiste
 ------------------------------------------------------------------------
-local sideBar = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(74, 6 * 80), BackgroundTransparency = 1, Parent = screen })
+local sideBar = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(154, 4 * 80), BackgroundTransparency = 1, Parent = screen })
 local sideGrid = Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(72, 72), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = sideBar })
 
--- Kleine Bildschirme (Handy): zwei Spalten oben links, damit der Steuerkreis unten frei bleibt
+-- Kleine Bildschirme (Handy): drei Spalten oben links, damit der Steuerkreis unten frei bleibt
 local function layoutHud()
 	if screen.AbsoluteSize.Y < 500 then
 		sideBar.AnchorPoint = Vector2.zero
 		sideBar.Position = UDim2.fromOffset(8, 4)
-		sideBar.Size = UDim2.fromOffset(112, 168)
+		sideBar.Size = UDim2.fromOffset(170, 168)
 		sideGrid.CellSize = UDim2.fromOffset(52, 52)
 		sideGrid.CellPadding = UDim2.fromOffset(6, 6)
-		boostList.Position = UDim2.fromOffset(128, 66)
+		boostList.Position = UDim2.fromOffset(186, 66)
 	else
 		sideBar.AnchorPoint = Vector2.new(0, 0.5)
 		sideBar.Position = UDim2.new(0, 10, 0.5, 0)
-		sideBar.Size = UDim2.fromOffset(74, 6 * 80)
+		sideBar.Size = UDim2.fromOffset(154, 4 * 80)
 		sideGrid.CellSize = UDim2.fromOffset(72, 72)
 		sideGrid.CellPadding = UDim2.fromOffset(8, 8)
-		boostList.Position = UDim2.fromOffset(94, 8)
+		boostList.Position = UDim2.fromOffset(174, 66)
+	end
+	-- Fenster so weit nach rechts rücken, dass die Knopfleiste nichts verdeckt
+	local width = screen.AbsoluteSize.X
+	local margin = (width - math.clamp(width * 0.62, 320, 760)) / 2
+	local barRight = sideBar.Position.X.Offset + sideBar.Size.X.Offset + 14
+	local shift = math.clamp(barRight - margin, 0, math.max(0, margin - 8))
+	for _, panel in { bagPanel, shopPanel, indexPanel, rewardsPanel, awardsPanel, basePanel, rebirthPanel } do
+		panel.Frame.Position = UDim2.new(0.5, shift, 0.52, 0)
 	end
 end
 layoutHud()
@@ -605,15 +616,18 @@ local function sideButton(order: number, icon: string, text: string, color: Colo
 end
 sideButton(1, "🎒", "Bag", C.Blue, bagPanel.Toggle, "B")
 sideButton(2, "🛒", "Shop", C.Gold, shopPanel.Toggle, "V")
-sideButton(3, "📖", "Index", C.Purple, indexPanel.Toggle, "N")
+sideButton(3, "📖", "Book", C.Purple, indexPanel.Toggle, "N")
 local rewardsButton = sideButton(4, "🎁", "Rewards", C.Pink, rewardsPanel.Toggle, "R")
-sideButton(5, "♻️", "Rebirth", Color3.fromRGB(120, 70, 220), rebirthPanel.Toggle, "T")
-sideButton(6, "💎", "Robux", C.Green, function()
+local awardsButton = sideButton(5, "🏆", "Awards", C.Gold, awardsPanel.Toggle, "G")
+sideButton(6, "🏠", "Base", C.Green, basePanel.Toggle, "H")
+sideButton(7, "♻️", "Rebirth", Color3.fromRGB(120, 70, 220), rebirthPanel.Toggle, "T")
+sideButton(8, "💎", "Robux", C.Green, function()
 	shopTab = "Robux"
 	shopPanel.Open()
 	renderShop()
 end)
 local rewardsBadge = Ui.label({ Text = "!", TextColor3 = C.Red, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -6), Size = UDim2.fromOffset(26, 26), Visible = false, Parent = rewardsButton })
+local awardsBadge = Ui.label({ Text = "!", TextColor3 = C.Red, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -6), Size = UDim2.fromOffset(26, 26), Visible = false, Parent = awardsButton })
 
 bagPanel.OnOpen.Event:Connect(renderBag)
 shopPanel.OnOpen.Event:Connect(renderShop)
@@ -623,6 +637,8 @@ rewardsPanel.OnOpen.Event:Connect(function()
 	updateRewardTimers()
 end)
 rebirthPanel.OnOpen.Event:Connect(renderRebirth)
+awardsPanel.OnOpen.Event:Connect(renderAwards)
+basePanel.OnOpen.Event:Connect(renderUpgrades)
 
 -- Tasten: PC-Buchstaben und Controller-Steuerkreuz öffnen Fenster, B-Knopf schließt
 local panelKeys = {
@@ -631,6 +647,8 @@ local panelKeys = {
 	[Enum.KeyCode.N] = indexPanel,
 	[Enum.KeyCode.R] = rewardsPanel,
 	[Enum.KeyCode.T] = rebirthPanel,
+	[Enum.KeyCode.G] = awardsPanel,
+	[Enum.KeyCode.H] = basePanel,
 	[Enum.KeyCode.DPadLeft] = bagPanel,
 	[Enum.KeyCode.DPadUp] = shopPanel,
 	[Enum.KeyCode.DPadRight] = rewardsPanel,
@@ -762,6 +780,13 @@ stateChanged.Event:Connect(function()
 	if indexPanel.IsOpen() then
 		renderIndex()
 	end
+	if awardsPanel.IsOpen() then
+		renderAwards()
+	end
+	if basePanel.IsOpen() then
+		renderUpgrades()
+	end
+	awardsBadge.Visible = countAwards(S) > 0
 	if rebirthPanel.IsOpen() then
 		renderRebirth()
 	end

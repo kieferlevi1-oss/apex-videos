@@ -160,9 +160,72 @@ function FishLogic.RebirthCost(rebirths: number): number
 	return Config.Rebirth.BaseCost * (Config.Rebirth.Growth ^ rebirths)
 end
 
-function FishLogic.TankSlots(rebirths: number, hasBigAquarium: boolean): number
+function FishLogic.UpgradeLevel(upgrades: { [string]: number }, id: string): number
+	return math.clamp(upgrades[id] or 0, 0, Config.UpgradeById[id].Max)
+end
+
+function FishLogic.UpgradeCost(upgrade: Config.Upgrade, level: number): number
+	return math.floor(upgrade.Cost * (upgrade.Growth ^ level) + 0.5)
+end
+
+-- Wirkung einer Verbesserung, z. B. Filter Stufe 3 = 0.3
+function FishLogic.UpgradeBonus(upgrades: { [string]: number }, id: string): number
+	return FishLogic.UpgradeLevel(upgrades, id) * Config.UpgradeById[id].Step
+end
+
+function FishLogic.TotalUpgrades(upgrades: { [string]: number }): number
+	local n = 0
+	for _, u in Config.Upgrades do
+		n += FishLogic.UpgradeLevel(upgrades, u.Id)
+	end
+	return n
+end
+
+-- Aktuelles Aussehen der Basis und das nächste (nil = Maximum)
+function FishLogic.BaseLook(total: number): (Config.Look, Config.Look?)
+	local index = 1
+	for i, look in Config.BaseLooks do
+		if total >= look.At then
+			index = i
+		end
+	end
+	return Config.BaseLooks[index], Config.BaseLooks[index + 1]
+end
+
+-- Fortschritt einer Auszeichnung. data = Profil (Server) oder Spielstand (Client)
+function FishLogic.AwardProgress(data: any, award: Config.Award): number
+	if award.Stat == "Caught" then
+		return data.Caught
+	elseif award.Stat == "Steals" then
+		return data.Steals
+	elseif award.Stat == "Earned" then
+		return data.TotalEarned
+	elseif award.Stat == "Rebirths" then
+		return data.Rebirths
+	elseif award.Stat == "Upgrades" then
+		return FishLogic.TotalUpgrades(data.Upgrades)
+	end
+	local n = 0
+	if award.Stat == "Species" then
+		for _, def in Config.Fish do
+			if data.Index[def.Id] then
+				n += 1
+			end
+		end
+	elseif award.Stat == "Rarity" and award.Rarity then
+		local rank = Config.RarityRank[award.Rarity]
+		for _, def in Config.Fish do
+			if Config.RarityRank[def.Rarity] >= rank then
+				n += data.FishCount[def.Id] or 0
+			end
+		end
+	end
+	return n
+end
+
+function FishLogic.TankSlots(rebirths: number, hasBigAquarium: boolean, tankLevel: number): number
 	local extra = math.min(rebirths * Config.Rebirth.ExtraTankPerRebirth, Config.Rebirth.MaxExtraTanks)
-	local slots = Config.BaseTanks + extra + (if hasBigAquarium then 5 else 0)
+	local slots = Config.BaseTanks + extra + (if hasBigAquarium then 5 else 0) + tankLevel
 	return math.min(slots, Config.MaxTanks)
 end
 

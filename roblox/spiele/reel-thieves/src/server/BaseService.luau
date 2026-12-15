@@ -24,6 +24,7 @@ type Plot = {
 	Stealing: { [number]: Player },
 	TakePrompts: { ProximityPrompt },
 	StealPrompts: { ProximityPrompt },
+	LookParts: { { Part: BasePart, Color: Color3 } }, -- Boden und Kanten mit Grundfarbe
 }
 
 local BaseService = {}
@@ -130,11 +131,26 @@ local function renderTank(plot: Plot, index: number)
 	steal.Enabled = true
 end
 
+-- Boden und Kanten passend zum Ausbau färben (ohne Besitzer: Holz)
+local function applyLook(plot: Plot)
+	local profile = if plot.Owner then Data.Get(plot.Owner) else nil
+	local look = FishLogic.BaseLook(if profile then FishLogic.TotalUpgrades(profile.Upgrades) else 0)
+	for _, entry in plot.LookParts do
+		if entry.Part.Name == "Floor" then
+			entry.Part.Material = look.Material
+			entry.Part.Color = look.Floor or entry.Color
+		else
+			entry.Part.Color = look.Trim or entry.Color
+		end
+	end
+end
+
 function BaseService.Render(player: Player)
 	local plot = plotOf(player)
 	if not plot then
 		return
 	end
+	applyLook(plot)
 	for i = 1, #plot.Info.Pads do
 		if not plot.Stealing[i] then
 			renderTank(plot, i)
@@ -260,7 +276,7 @@ local function startSteal(thief: Player, plot: Plot, index: number)
 	local hum = if thiefChar then thiefChar:FindFirstChildOfClass("Humanoid") else nil
 	local oldSpeed = if hum then hum.WalkSpeed else 16
 	if hum then
-		hum.WalkSpeed = Config.Steal.CarryWalkSpeed
+		hum.WalkSpeed = Config.Steal.CarryWalkSpeed - FishLogic.UpgradeBonus(ownerProfile.Upgrades, "Sticky")
 	end
 
 	local fishName = FishLogic.DisplayName(item)
@@ -318,6 +334,7 @@ local function startSteal(thief: Player, plot: Plot, index: number)
 			table.insert(thiefProfile.Bag, item)
 		end
 		thiefProfile.Index[item.Id] = true
+		thiefProfile.Steals += 1
 		renderTank(plot, index)
 		State.MarkDirty(owner)
 		State.MarkDirty(thief)
@@ -351,7 +368,9 @@ local function tryLock(plot: Plot, player: Player)
 	if now < plot.LockedUntil or now < plot.CooldownUntil then
 		return
 	end
-	plot.LockedUntil = now + Config.Steal.LockDuration
+	local profile = Data.Get(player)
+	local duration = Config.Steal.LockDuration + (if profile then FishLogic.UpgradeBonus(profile.Upgrades, "Lock") else 0)
+	plot.LockedUntil = now + duration
 	plot.CooldownUntil = plot.LockedUntil + Config.Steal.LockCooldown
 	setLockVisual(plot)
 	-- Fremde aus der Basis werfen
@@ -363,7 +382,7 @@ local function tryLock(plot: Plot, player: Player)
 			end
 		end
 	end
-	Remotes.NotifyPlayer(player, "🔒 Base locked for " .. Config.Steal.LockDuration .. "s", GREEN)
+	Remotes.NotifyPlayer(player, "🔒 Base locked for " .. duration .. "s", GREEN)
 end
 
 ------------------------------------------------------------------------
@@ -428,6 +447,7 @@ function BaseService.Release(player: Player)
 	plot.Owner = nil
 	plot.LockedUntil = 0
 	setLockVisual(plot)
+	applyLook(plot)
 	plot.Info.SignLabel.Text = "Empty Base"
 	plot.Info.CollectLabel.Text = ""
 	plot.Info.LockLabel.Text = "🔓 LOCK BASE"
@@ -516,8 +536,14 @@ function BaseService.Init(map: MapBuilder.MapInfo)
 			Stealing = {},
 			TakePrompts = {},
 			StealPrompts = {},
+			LookParts = {},
 		}
 		plots[i] = plot
+		for _, d in info.Model:GetChildren() do
+			if d:IsA("BasePart") and (d.Name == "Floor" or d.Name == "Trim") then
+				table.insert(plot.LookParts, { Part = d, Color = d.Color })
+			end
+		end
 		for index, pad in info.Pads do
 			local take = makePrompt(pad, "Take to bag", "Take", 0)
 			local steal = makePrompt(pad, "STEAL", "Steal", Config.Steal.HoldTime)

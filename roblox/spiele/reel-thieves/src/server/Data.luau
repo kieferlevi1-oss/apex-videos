@@ -34,6 +34,11 @@ export type Profile = {
 	LastSeen: number,
 	TutorialDone: boolean,
 	NextUid: number,
+	Steals: number,
+	FishCount: { [string]: number }, -- Fänge pro Fischart
+	FishBest: { [string]: number }, -- schwerster Fang pro Fischart
+	Awards: { [string]: boolean }, -- abgeholte Auszeichnungen
+	Upgrades: { [string]: number }, -- Stufen des Basis-Ausbaus
 	NoSave: boolean?,
 }
 
@@ -76,6 +81,11 @@ local function newProfile(): Profile
 		LastSeen = 0,
 		TutorialDone = false,
 		NextUid = 1,
+		Steals = 0,
+		FishCount = {},
+		FishBest = {},
+		Awards = {},
+		Upgrades = {},
 	}
 end
 
@@ -113,6 +123,7 @@ local NUMBER_FIELDS = {
 	"ReferralsClaimed",
 	"LastSeen",
 	"NextUid",
+	"Steals",
 }
 
 local function reconcile(saved: any): Profile
@@ -132,11 +143,20 @@ local function reconcile(saved: any): Profile
 	if type(saved.Rod) == "string" and Config.RodById[saved.Rod] then
 		p.Rod = saved.Rod
 	end
-	for _, field in { "Rods", "Index", "Codes" } do
+	for _, field in { "Rods", "Index", "Codes", "Awards" } do
 		if type(saved[field]) == "table" then
 			for k, v in saved[field] do
 				if type(k) == "string" and v == true then
 					pAny[field][k] = true
+				end
+			end
+		end
+	end
+	for _, field in { "FishCount", "FishBest", "Upgrades" } do
+		if type(saved[field]) == "table" then
+			for k, v in saved[field] do
+				if type(k) == "string" and type(v) == "number" and v == v then
+					pAny[field][k] = v
 				end
 			end
 		end

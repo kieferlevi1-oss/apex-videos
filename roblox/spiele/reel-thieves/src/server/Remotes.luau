@@ -33,6 +33,8 @@ local Remotes = {
 	Redeem = func("Redeem"),
 	ClaimDaily = func("ClaimDaily"),
 	ClaimPlaytime = func("ClaimPlaytime"),
+	ClaimAward = func("ClaimAward"), -- (awardId) -> ok, message
+	BuyUpgrade = func("BuyUpgrade"), -- (upgradeId) -> ok, message
 	TutorialDone = event("TutorialDone"),
 }
 

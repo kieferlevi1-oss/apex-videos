@@ -18,6 +18,7 @@ local ShopService = require(script.Parent.ShopService)
 local RewardService = require(script.Parent.RewardService)
 local MonetizationService = require(script.Parent.MonetizationService)
 local EventService = require(script.Parent.EventService)
+local ProgressService = require(script.Parent.ProgressService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 
 local map = MapBuilder.Build()
@@ -27,6 +28,7 @@ ShopService.Init()
 RewardService.Init()
 MonetizationService.Init()
 EventService.Init()
+ProgressService.Init()
 LeaderboardService.Init(map.Leaderboards)
 
 Remotes.TutorialDone.OnServerEvent:Connect(function(player)
@@ -45,7 +47,7 @@ local function offlineEarnings(player: Player, profile: Data.Profile)
 		return
 	end
 	local income = BaseService.IncomeOf(player, profile)
-	local amount = math.floor(income * seconds * Config.OfflineEarnings.Rate)
+	local amount = math.floor(income * seconds * (Config.OfflineEarnings.Rate + FishLogic.UpgradeBonus(profile.Upgrades, "Night")))
 	if amount > 0 then
 		profile.Stored += amount
 		Remotes.NotifyPlayer(player, "🌙 While you were away your fish earned " .. Format.Cash(amount) .. "! Collect it at your base.", Color3.fromRGB(150, 200, 255))

@@ -46,6 +46,7 @@ function FishModel.Build(fishId: string, mutation: string, scale: number): Model
 
 	local bodyColor = def.Color
 	local accentColor = def.Accent
+	local rarityColor = Config.RarityById[def.Rarity].Color
 	local material = Enum.Material.SmoothPlastic
 	if mut then
 		if mut.Color then
@@ -104,8 +105,20 @@ function FishModel.Build(fishId: string, mutation: string, scale: number): Model
 		weld(body, pupil)
 	end
 
-	-- Krone für Secret-Fische
-	if def.Rarity == "Secret" or def.Rarity == "Mythic" then
+	-- Leuchtender Ring für Celestial-Fische
+	if def.Rarity == "Celestial" then
+		for i, tilt in { 20, -20 } do
+			local ring = newPart("Ring", Vector3.new(0.08 * s, 2.6 * s, 2.6 * s), if i == 1 then accentColor else rarityColor, Enum.Material.Neon)
+			ring.Shape = Enum.PartType.Cylinder
+			ring.Transparency = 0.45
+			ring.CFrame = cf * CFrame.new(-0.2 * s, 0, 0) * CFrame.Angles(0, math.rad(tilt), 0)
+			ring.Parent = model
+			weld(body, ring)
+		end
+	end
+
+	-- Krone ab Mythic
+	if Config.RarityRank[def.Rarity] >= Config.RarityRank.Mythic then
 		local crown = newPart("Crown", Vector3.new(0.3 * s, 0.7 * s, 0.7 * s), Color3.fromRGB(255, 210, 60), Enum.Material.Foil)
 		crown.Shape = Enum.PartType.Cylinder
 		crown.CFrame = cf * CFrame.new(0.5 * s, 0.85 * s, 0) * CFrame.Angles(0, 0, math.rad(90))

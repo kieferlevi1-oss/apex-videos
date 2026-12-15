@@ -39,7 +39,7 @@ local Config = {}
 
 Config.GameName = "Reel Thieves"
 Config.DataStoreName = "ReelThieves_v1"
-Config.Version = "1.1.0"
+Config.Version = "1.2.0"
 
 ------------------------------------------------------------------------
 -- Wirtschaft
@@ -47,7 +47,7 @@ Config.Version = "1.1.0"
 Config.StartCash = 100
 Config.IncomeRate = 0.05 -- Fisch im Aquarium bringt pro Sekunde 5 % seines Werts
 Config.BaseTanks = 10
-Config.MaxTanks = 25 -- 10 Basis + bis zu 10 durch Rebirths + 5 durch Gamepass
+Config.MaxTanks = 25 -- 10 Basis + 5 Rebirths + 5 Ausbau + 5 Gamepass
 Config.BagSize = 60
 Config.PlotCount = 8 -- Servergröße in Roblox auf 8 stellen
 Config.IndexBonusPerFish = 0.02 -- +2 % Einkommen pro entdeckter Fischart
@@ -58,7 +58,7 @@ Config.Rebirth = {
 	Growth = 5,
 	CashBonus = 0.5, -- +50 % Einkommen pro Rebirth
 	ExtraTankPerRebirth = 1,
-	MaxExtraTanks = 10,
+	MaxExtraTanks = 5,
 }
 
 ------------------------------------------------------------------------
@@ -98,6 +98,7 @@ Config.Rarities = {
 	{ Id = "Legendary", Weight = 2, Color = Color3.fromRGB(255, 190, 40), LuckPower = 1.1, Difficulty = 1.65 },
 	{ Id = "Mythic", Weight = 0.45, Color = Color3.fromRGB(255, 60, 120), LuckPower = 1.2, Difficulty = 1.9 },
 	{ Id = "Secret", Weight = 0.05, Color = Color3.fromRGB(20, 255, 230), LuckPower = 1.3, Difficulty = 2.2 },
+	{ Id = "Celestial", Weight = 0.0015, Color = Color3.fromRGB(255, 245, 150), LuckPower = 1.2, Difficulty = 2.4 },
 } :: { Rarity }
 
 export type Zone = { Id: string, Name: string, Luck: number, Rebirths: number }
@@ -130,28 +131,80 @@ Config.Fish = {
 	{ Id = "puddle_perch", Name = "Puddle Perch", Rarity = "Common", Value = 10, MinW = 0.3, MaxW = 1.5, Color = Color3.fromRGB(150, 190, 120), Accent = Color3.fromRGB(90, 130, 70), Size = 1, Zones = ALL },
 	{ Id = "sockfish", Name = "Sockfish", Rarity = "Common", Value = 14, MinW = 0.4, MaxW = 2, Color = Color3.fromRGB(230, 230, 240), Accent = Color3.fromRGB(220, 60, 60), Size = 1, Zones = ALL },
 	{ Id = "bubble_minnow", Name = "Bubble Minnow", Rarity = "Common", Value = 18, MinW = 0.2, MaxW = 1, Color = Color3.fromRGB(150, 220, 255), Accent = Color3.fromRGB(255, 255, 255), Size = 0.8, Zones = ALL },
+	{ Id = "pebble_goby", Name = "Pebble Goby", Rarity = "Common", Value = 12, MinW = 0.2, MaxW = 1.2, Color = Color3.fromRGB(150,150,145), Accent = Color3.fromRGB(95,95,100), Size = 0.8, Zones = ALL },
+	{ Id = "leaf_loach", Name = "Leaf Loach", Rarity = "Common", Value = 16, MinW = 0.3, MaxW = 1.4, Color = Color3.fromRGB(120,200,80), Accent = Color3.fromRGB(70,120,40), Size = 0.9, Zones = ALL },
+	{ Id = "cookie_chub", Name = "Cookie Chub", Rarity = "Common", Value = 20, MinW = 0.5, MaxW = 2.5, Color = Color3.fromRGB(205,150,90), Accent = Color3.fromRGB(90,55,30), Size = 1, Zones = ALL },
+	{ Id = "mud_minnow", Name = "Mud Minnow", Rarity = "Common", Value = 11, MinW = 0.2, MaxW = 1, Color = Color3.fromRGB(125, 95, 65), Accent = Color3.fromRGB(190, 160, 115), Size = 0.8, Zones = ALL },
+	{ Id = "button_blenny", Name = "Button Blenny", Rarity = "Common", Value = 13, MinW = 0.2, MaxW = 1.1, Color = Color3.fromRGB(90, 130, 200), Accent = Color3.fromRGB(240, 225, 190), Size = 0.8, Zones = ALL },
+	{ Id = "noodle_smelt", Name = "Noodle Smelt", Rarity = "Common", Value = 15, MinW = 0.1, MaxW = 0.8, Color = Color3.fromRGB(245, 220, 150), Accent = Color3.fromRGB(225, 150, 70), Size = 0.8, Zones = ALL },
+	{ Id = "raindrop_roach", Name = "Raindrop Roach", Rarity = "Common", Value = 17, MinW = 0.3, MaxW = 1.6, Color = Color3.fromRGB(85, 145, 190), Accent = Color3.fromRGB(185, 215, 235), Size = 0.9, Zones = ALL },
+	{ Id = "potato_plaice", Name = "Potato Plaice", Rarity = "Common", Value = 22, MinW = 0.6, MaxW = 3, Color = Color3.fromRGB(200, 170, 105), Accent = Color3.fromRGB(140, 110, 65), Size = 1.1, Zones = ALL },
 	-- Uncommon
 	{ Id = "banana_bass", Name = "Banana Bass", Rarity = "Uncommon", Value = 60, MinW = 1, MaxW = 4, Color = Color3.fromRGB(255, 225, 70), Accent = Color3.fromRGB(120, 90, 30), Size = 1.2, Zones = ALL },
 	{ Id = "grumpy_carp", Name = "Grumpy Carp", Rarity = "Uncommon", Value = 85, MinW = 2, MaxW = 6, Color = Color3.fromRGB(200, 120, 60), Accent = Color3.fromRGB(110, 60, 30), Size = 1.3, Zones = ALL },
 	{ Id = "disco_guppy", Name = "Disco Guppy", Rarity = "Uncommon", Value = 110, MinW = 0.3, MaxW = 1.2, Color = Color3.fromRGB(255, 100, 220), Accent = Color3.fromRGB(100, 240, 255), Size = 0.9, Zones = ALL },
+	{ Id = "melon_mullet", Name = "Melon Mullet", Rarity = "Uncommon", Value = 70, MinW = 1, MaxW = 4, Color = Color3.fromRGB(70,180,80), Accent = Color3.fromRGB(255,90,100), Size = 1.2, Zones = ALL },
+	{ Id = "bandit_barbel", Name = "Bandit Barbel", Rarity = "Uncommon", Value = 95, MinW = 1.5, MaxW = 5, Color = Color3.fromRGB(120,120,130), Accent = Color3.fromRGB(30,30,35), Size = 1.2, Zones = ALL },
+	{ Id = "cloud_cod", Name = "Cloud Cod", Rarity = "Uncommon", Value = 125, MinW = 1, MaxW = 4, Color = Color3.fromRGB(240,245,255), Accent = Color3.fromRGB(170,200,240), Size = 1.2, Zones = ALL },
+	{ Id = "pickle_perch", Name = "Pickle Perch", Rarity = "Uncommon", Value = 65, MinW = 0.8, MaxW = 3, Color = Color3.fromRGB(110, 150, 50), Accent = Color3.fromRGB(200, 220, 110), Size = 1.1, Zones = ALL },
+	{ Id = "paper_pike", Name = "Paper Pike", Rarity = "Uncommon", Value = 80, MinW = 0.5, MaxW = 2.5, Color = Color3.fromRGB(250, 248, 235), Accent = Color3.fromRGB(70, 110, 200), Size = 1.2, Zones = ALL },
+	{ Id = "traffic_tetra", Name = "Traffic Tetra", Rarity = "Uncommon", Value = 100, MinW = 0.3, MaxW = 1.4, Color = Color3.fromRGB(255, 120, 30), Accent = Color3.fromRGB(250, 250, 250), Size = 0.9, Zones = ALL },
+	{ Id = "soda_snapper", Name = "Soda Snapper", Rarity = "Uncommon", Value = 115, MinW = 1, MaxW = 4.5, Color = Color3.fromRGB(130, 40, 40), Accent = Color3.fromRGB(255, 205, 150), Size = 1.2, Zones = ALL },
+	{ Id = "mossy_mackerel", Name = "Mossy Mackerel", Rarity = "Uncommon", Value = 140, MinW = 1.5, MaxW = 5, Color = Color3.fromRGB(60, 100, 70), Accent = Color3.fromRGB(150, 200, 90), Size = 1.3, Zones = ALL },
 	-- Rare
 	{ Id = "toaster_trout", Name = "Toaster Trout", Rarity = "Rare", Value = 400, MinW = 2, MaxW = 7, Color = Color3.fromRGB(190, 190, 200), Accent = Color3.fromRGB(255, 140, 40), Size = 1.4, Zones = ALL },
 	{ Id = "jelly_pike", Name = "Jelly Pike", Rarity = "Rare", Value = 550, MinW = 3, MaxW = 9, Color = Color3.fromRGB(255, 120, 160), Accent = Color3.fromRGB(255, 220, 230), Size = 1.5, Zones = ALL },
 	{ Id = "neon_eel", Name = "Neon Eel", Rarity = "Rare", Value = 750, MinW = 1, MaxW = 5, Color = Color3.fromRGB(60, 255, 140), Accent = Color3.fromRGB(20, 80, 50), Size = 1.6, Zones = ALL },
+	{ Id = "pixel_piranha", Name = "Pixel Piranha", Rarity = "Rare", Value = 480, MinW = 1, MaxW = 4, Color = Color3.fromRGB(230,60,60), Accent = Color3.fromRGB(60,60,220), Size = 1.3, Zones = ALL },
+	{ Id = "honey_hake", Name = "Honey Hake", Rarity = "Rare", Value = 650, MinW = 2, MaxW = 8, Color = Color3.fromRGB(255,180,40), Accent = Color3.fromRGB(90,60,20), Size = 1.4, Zones = ALL },
+	{ Id = "ghost_grouper", Name = "Ghost Grouper", Rarity = "Rare", Value = 900, MinW = 4, MaxW = 12, Color = Color3.fromRGB(225,240,240), Accent = Color3.fromRGB(140,170,200), Size = 1.6, Zones = DEEP },
+	{ Id = "popcorn_pollock", Name = "Popcorn Pollock", Rarity = "Rare", Value = 420, MinW = 1, MaxW = 5, Color = Color3.fromRGB(255, 245, 205), Accent = Color3.fromRGB(225, 50, 50), Size = 1.3, Zones = ALL },
+	{ Id = "zebra_zander", Name = "Zebra Zander", Rarity = "Rare", Value = 500, MinW = 2, MaxW = 8, Color = Color3.fromRGB(245, 245, 245), Accent = Color3.fromRGB(25, 25, 30), Size = 1.5, Zones = ALL },
+	{ Id = "candy_char", Name = "Candy Char", Rarity = "Rare", Value = 600, MinW = 1, MaxW = 6, Color = Color3.fromRGB(255, 150, 210), Accent = Color3.fromRGB(120, 235, 200), Size = 1.4, Zones = ALL },
+	{ Id = "coral_clownfish", Name = "Coral Clownfish", Rarity = "Rare", Value = 700, MinW = 0.5, MaxW = 3, Color = Color3.fromRGB(255, 110, 85), Accent = Color3.fromRGB(255, 240, 230), Size = 1.2, Zones = ALL },
+	{ Id = "ninja_needlefish", Name = "Ninja Needlefish", Rarity = "Rare", Value = 850, MinW = 2, MaxW = 7, Color = Color3.fromRGB(35, 35, 45), Accent = Color3.fromRGB(220, 40, 50), Size = 1.5, Zones = DEEP },
+	{ Id = "midnight_mackerel", Name = "Midnight Mackerel", Rarity = "Rare", Value = 1000, MinW = 3, MaxW = 10, Color = Color3.fromRGB(25, 35, 90), Accent = Color3.fromRGB(150, 170, 255), Size = 1.6, Zones = DEEP },
 	-- Epic
 	{ Id = "captain_cod", Name = "Captain Cod", Rarity = "Epic", Value = 2500, MinW = 5, MaxW = 15, Color = Color3.fromRGB(70, 90, 160), Accent = Color3.fromRGB(240, 240, 240), Size = 1.8, Zones = ALL },
 	{ Id = "frost_fang", Name = "Frost Fang", Rarity = "Epic", Value = 3500, MinW = 4, MaxW = 12, Color = Color3.fromRGB(180, 235, 255), Accent = Color3.fromRGB(60, 120, 200), Size = 1.8, Zones = DEEP },
 	{ Id = "lava_koi", Name = "Lava Koi", Rarity = "Epic", Value = 5000, MinW = 3, MaxW = 10, Color = Color3.fromRGB(255, 90, 30), Accent = Color3.fromRGB(255, 220, 60), Size = 1.7, Zones = DEEP },
+	{ Id = "wizard_wrasse", Name = "Wizard Wrasse", Rarity = "Epic", Value = 3000, MinW = 3, MaxW = 9, Color = Color3.fromRGB(100,60,200), Accent = Color3.fromRGB(255,220,80), Size = 1.7, Zones = ALL },
+	{ Id = "cactus_puffer", Name = "Cactus Puffer", Rarity = "Epic", Value = 4200, MinW = 2, MaxW = 9, Color = Color3.fromRGB(60,160,80), Accent = Color3.fromRGB(255,150,200), Size = 1.6, Zones = DEEP },
+	{ Id = "robo_ray", Name = "Robo Ray", Rarity = "Epic", Value = 6500, MinW = 8, MaxW = 20, Color = Color3.fromRGB(150,160,175), Accent = Color3.fromRGB(60,230,255), Size = 1.9, Zones = DEEP },
+	{ Id = "samurai_salmon", Name = "Samurai Salmon", Rarity = "Epic", Value = 2800, MinW = 4, MaxW = 14, Color = Color3.fromRGB(190, 35, 45), Accent = Color3.fromRGB(235, 195, 90), Size = 1.8, Zones = ALL },
+	{ Id = "toxic_tilapia", Name = "Toxic Tilapia", Rarity = "Epic", Value = 3800, MinW = 3, MaxW = 11, Color = Color3.fromRGB(170, 255, 40), Accent = Color3.fromRGB(90, 35, 130), Size = 1.7, Zones = DEEP },
+	{ Id = "ruby_rockfish", Name = "Ruby Rockfish", Rarity = "Epic", Value = 4600, MinW = 5, MaxW = 16, Color = Color3.fromRGB(215, 20, 75), Accent = Color3.fromRGB(255, 150, 175), Size = 1.8, Zones = DEEP },
+	{ Id = "astro_angler", Name = "Astro Angler", Rarity = "Epic", Value = 5800, MinW = 6, MaxW = 18, Color = Color3.fromRGB(235, 235, 245), Accent = Color3.fromRGB(255, 125, 40), Size = 1.9, Zones = DEEP },
+	{ Id = "vampire_viperfish", Name = "Vampire Viperfish", Rarity = "Epic", Value = 8000, MinW = 4, MaxW = 15, Color = Color3.fromRGB(55, 10, 25), Accent = Color3.fromRGB(200, 20, 40), Size = 1.9, Zones = ABYSS },
 	-- Legendary
 	{ Id = "golden_gulper", Name = "Golden Gulper", Rarity = "Legendary", Value = 20000, MinW = 10, MaxW = 30, Color = Color3.fromRGB(255, 200, 50), Accent = Color3.fromRGB(255, 250, 200), Size = 2.2, Zones = ALL },
 	{ Id = "thunder_tuna", Name = "Thunder Tuna", Rarity = "Legendary", Value = 32000, MinW = 20, MaxW = 60, Color = Color3.fromRGB(70, 70, 200), Accent = Color3.fromRGB(255, 255, 90), Size = 2.4, Zones = DEEP },
 	{ Id = "moon_ray", Name = "Moon Ray", Rarity = "Legendary", Value = 45000, MinW = 15, MaxW = 40, Color = Color3.fromRGB(200, 200, 255), Accent = Color3.fromRGB(110, 110, 180), Size = 2.4, Zones = DEEP },
+	{ Id = "sunset_sailfish", Name = "Sunset Sailfish", Rarity = "Legendary", Value = 26000, MinW = 15, MaxW = 50, Color = Color3.fromRGB(255,120,70), Accent = Color3.fromRGB(130,50,160), Size = 2.3, Zones = ALL },
+	{ Id = "phantom_marlin", Name = "Phantom Marlin", Rarity = "Legendary", Value = 55000, MinW = 25, MaxW = 80, Color = Color3.fromRGB(60,50,90), Accent = Color3.fromRGB(180,255,220), Size = 2.5, Zones = DEEP },
+	{ Id = "magma_manta", Name = "Magma Manta", Rarity = "Legendary", Value = 75000, MinW = 30, MaxW = 90, Color = Color3.fromRGB(70,30,30), Accent = Color3.fromRGB(255,110,20), Size = 2.5, Zones = ABYSS },
+	{ Id = "pharaoh_puffer", Name = "Pharaoh Puffer", Rarity = "Legendary", Value = 23000, MinW = 12, MaxW = 35, Color = Color3.fromRGB(235, 190, 70), Accent = Color3.fromRGB(25, 90, 170), Size = 2.2, Zones = ALL },
+	{ Id = "storm_sturgeon", Name = "Storm Sturgeon", Rarity = "Legendary", Value = 38000, MinW = 30, MaxW = 100, Color = Color3.fromRGB(80, 95, 120), Accent = Color3.fromRGB(120, 225, 255), Size = 2.5, Zones = DEEP },
+	{ Id = "phoenix_flounder", Name = "Phoenix Flounder", Rarity = "Legendary", Value = 65000, MinW = 15, MaxW = 45, Color = Color3.fromRGB(255, 70, 30), Accent = Color3.fromRGB(255, 215, 70), Size = 2.4, Zones = DEEP },
+	{ Id = "diamond_dorado", Name = "Diamond Dorado", Rarity = "Legendary", Value = 90000, MinW = 20, MaxW = 70, Color = Color3.fromRGB(205, 245, 255), Accent = Color3.fromRGB(90, 215, 190), Size = 2.5, Zones = ABYSS },
 	-- Mythic
 	{ Id = "kraken_jr", Name = "Kraken Jr.", Rarity = "Mythic", Value = 200000, MinW = 40, MaxW = 120, Color = Color3.fromRGB(160, 40, 90), Accent = Color3.fromRGB(255, 170, 200), Size = 2.8, Zones = DEEP },
 	{ Id = "crystal_leviathan", Name = "Crystal Leviathan", Rarity = "Mythic", Value = 350000, MinW = 60, MaxW = 200, Color = Color3.fromRGB(150, 255, 255), Accent = Color3.fromRGB(80, 160, 255), Size = 3, Zones = DEEP },
+	{ Id = "aurora_dragonfish", Name = "Aurora Dragonfish", Rarity = "Mythic", Value = 500000, MinW = 50, MaxW = 160, Color = Color3.fromRGB(70,255,190), Accent = Color3.fromRGB(190,90,255), Size = 3, Zones = DEEP },
+	{ Id = "clockwork_colossus", Name = "Clockwork Colossus", Rarity = "Mythic", Value = 750000, MinW = 120, MaxW = 400, Color = Color3.fromRGB(190,130,60), Accent = Color3.fromRGB(70,220,210), Size = 3.1, Zones = ABYSS },
+	{ Id = "dragon_arowana", Name = "Dragon Arowana", Rarity = "Mythic", Value = 420000, MinW = 60, MaxW = 180, Color = Color3.fromRGB(200, 25, 25), Accent = Color3.fromRGB(255, 190, 40), Size = 3, Zones = DEEP },
+	{ Id = "titan_turbot", Name = "Titan Turbot", Rarity = "Mythic", Value = 900000, MinW = 150, MaxW = 500, Color = Color3.fromRGB(70, 85, 75), Accent = Color3.fromRGB(255, 130, 50), Size = 3.2, Zones = ABYSS },
 	-- Secret
 	{ Id = "void_whale", Name = "Void Whale", Rarity = "Secret", Value = 2500000, MinW = 500, MaxW = 2000, Color = Color3.fromRGB(25, 10, 45), Accent = Color3.fromRGB(170, 80, 255), Size = 3.6, Zones = ABYSS },
 	{ Id = "shark_king", Name = "Ancient Shark King", Rarity = "Secret", Value = 4000000, MinW = 300, MaxW = 1200, Color = Color3.fromRGB(90, 100, 110), Accent = Color3.fromRGB(255, 215, 0), Size = 3.6, Zones = ABYSS },
+	{ Id = "time_eater", Name = "Time Eater", Rarity = "Secret", Value = 6000000, MinW = 400, MaxW = 1500, Color = Color3.fromRGB(240,235,210), Accent = Color3.fromRGB(60,40,120), Size = 3.6, Zones = ABYSS },
+	{ Id = "glitch_goliath", Name = "Glitch Goliath", Rarity = "Secret", Value = 8000000, MinW = 600, MaxW = 2500, Color = Color3.fromRGB(20,20,25), Accent = Color3.fromRGB(0,255,120), Size = 3.7, Zones = ABYSS },
+	{ Id = "shadow_megalodon", Name = "Shadow Megalodon", Rarity = "Secret", Value = 10000000, MinW = 800, MaxW = 3000, Color = Color3.fromRGB(30, 35, 50), Accent = Color3.fromRGB(255, 45, 65), Size = 3.7, Zones = ABYSS },
+	{ Id = "quantum_coelacanth", Name = "Quantum Coelacanth", Rarity = "Secret", Value = 12000000, MinW = 500, MaxW = 2200, Color = Color3.fromRGB(40, 90, 255), Accent = Color3.fromRGB(255, 80, 220), Size = 3.7, Zones = ABYSS },
+	-- Celestial (extrem selten)
+	{ Id = "star_serpent", Name = "Star Serpent", Rarity = "Celestial", Value = 40000000, MinW = 1000, MaxW = 4000, Color = Color3.fromRGB(90,110,255), Accent = Color3.fromRGB(255,245,170), Size = 3.8, Zones = DEEP },
+	{ Id = "galaxy_emperor", Name = "Galaxy Emperor", Rarity = "Celestial", Value = 100000000, MinW = 3000, MaxW = 12000, Color = Color3.fromRGB(60,20,120), Accent = Color3.fromRGB(255,120,240), Size = 4, Zones = ABYSS },
+	{ Id = "tom_fisch", Name = "Tom Fisch", Rarity = "Celestial", Value = 250000000, MinW = 5000, MaxW = 20000, Color = Color3.fromRGB(255, 200, 60), Accent = Color3.fromRGB(60, 210, 255), Size = 4, Zones = ABYSS },
 } :: { FishDef }
 
 export type Mutation = { Id: string, Mult: number, Chance: number, Color: Color3?, Material: Enum.Material? }
@@ -175,7 +228,7 @@ export type Rod = {
 	Speed: number,
 	Control: number, -- Breite des Fangbalkens (0..1)
 	Color: Color3,
-	Source: string, -- "Shop", "Code", "Referral", "GamePass"
+	Source: string, -- "Shop", "Code", "Referral", "GamePass", "Award"
 }
 
 Config.Rods = {
@@ -190,6 +243,7 @@ Config.Rods = {
 	{ Id = "tiktok", Name = "TikTok Rod", Price = nil, Luck = 1.8, Speed = 1.5, Control = 0.31, Color = Color3.fromRGB(255, 40, 90), Source = "Code" },
 	{ Id = "friend", Name = "Friendship Rod", Price = nil, Luck = 2.2, Speed = 1.5, Control = 0.32, Color = Color3.fromRGB(255, 160, 210), Source = "Referral" },
 	{ Id = "mythic", Name = "Mythic Rod", Price = nil, Luck = 5, Speed = 2, Control = 0.35, Color = Color3.fromRGB(255, 60, 120), Source = "GamePass" },
+	{ Id = "collector", Name = "Collector Rod", Price = nil, Luck = 6, Speed = 2, Control = 0.36, Color = Color3.fromRGB(255, 245, 150), Source = "Award" },
 } :: { Rod }
 
 ------------------------------------------------------------------------
@@ -233,6 +287,59 @@ Config.PlaytimeRewards = {
 	{ Minutes = 60, MysteryBait = 1 },
 	{ Minutes = 120, Cash = 50000 },
 }
+
+------------------------------------------------------------------------
+-- Auszeichnungen. Stat siehe FishLogic.AwardProgress. Cash wächst mit den Rebirths.
+------------------------------------------------------------------------
+export type Reward = { Cash: number?, Rod: string?, LuckMinutes: number?, MysteryBait: number? }
+export type Award = { Id: string, Icon: string, Name: string, Text: string, Stat: string, Rarity: string?, Goal: number, Reward: Reward }
+
+Config.Awards = {
+	{ Id = "catch10", Icon = "🎣", Name = "First Nibbles", Text = "Catch 10 fish", Stat = "Caught", Goal = 10, Reward = { Cash = 500 } },
+	{ Id = "catch100", Icon = "🎣", Name = "Dock Regular", Text = "Catch 100 fish", Stat = "Caught", Goal = 100, Reward = { Cash = 5000, LuckMinutes = 10 } },
+	{ Id = "catch500", Icon = "🎣", Name = "Reel Master", Text = "Catch 500 fish", Stat = "Caught", Goal = 500, Reward = { Cash = 50000, MysteryBait = 2 } },
+	{ Id = "catch2500", Icon = "🎣", Name = "Lake Legend", Text = "Catch 2,500 fish", Stat = "Caught", Goal = 2500, Reward = { Cash = 500000, MysteryBait = 5 } },
+	{ Id = "book10", Icon = "📖", Name = "Fish Fan", Text = "Discover 10 species", Stat = "Species", Goal = 10, Reward = { Cash = 5000 } },
+	{ Id = "book20", Icon = "📖", Name = "Fish Expert", Text = "Discover 20 species", Stat = "Species", Goal = 20, Reward = { Cash = 50000, MysteryBait = 1 } },
+	{ Id = "book30", Icon = "📖", Name = "Fish Professor", Text = "Discover 30 species", Stat = "Species", Goal = 30, Reward = { Rod = "collector" } },
+	{ Id = "book50", Icon = "📖", Name = "Fish Genius", Text = "Discover 50 species", Stat = "Species", Goal = 50, Reward = { Cash = 5000000, MysteryBait = 5 } },
+	{ Id = "bookAll", Icon = "👑", Name = "Book Complete", Text = "Discover every species", Stat = "Species", Goal = #Config.Fish, Reward = { Cash = 100000000, MysteryBait = 10 } },
+	{ Id = "legendary1", Icon = "⭐", Name = "Living Legend", Text = "Catch a Legendary or better", Stat = "Rarity", Rarity = "Legendary", Goal = 1, Reward = { Cash = 10000, LuckMinutes = 15 } },
+	{ Id = "mythic1", Icon = "🔥", Name = "Myth Hunter", Text = "Catch a Mythic or better", Stat = "Rarity", Rarity = "Mythic", Goal = 1, Reward = { Cash = 100000, MysteryBait = 2 } },
+	{ Id = "secret1", Icon = "🤫", Name = "Secret Keeper", Text = "Catch a Secret or better", Stat = "Rarity", Rarity = "Secret", Goal = 1, Reward = { Cash = 1000000, MysteryBait = 5 } },
+	{ Id = "celestial1", Icon = "🌌", Name = "Touched the Stars", Text = "Catch a Celestial fish", Stat = "Rarity", Rarity = "Celestial", Goal = 1, Reward = { Cash = 25000000, MysteryBait = 10 } },
+	{ Id = "steal1", Icon = "🦝", Name = "Sticky Fingers", Text = "Steal a fish", Stat = "Steals", Goal = 1, Reward = { Cash = 1000 } },
+	{ Id = "steal25", Icon = "🦝", Name = "Master Thief", Text = "Steal 25 fish", Stat = "Steals", Goal = 25, Reward = { Cash = 100000, LuckMinutes = 30 } },
+	{ Id = "earn1m", Icon = "💰", Name = "Millionaire", Text = "Earn $1M in total", Stat = "Earned", Goal = 1000000, Reward = { Cash = 50000 } },
+	{ Id = "earn1b", Icon = "💰", Name = "Billionaire", Text = "Earn $1B in total", Stat = "Earned", Goal = 1000000000, Reward = { Cash = 25000000, MysteryBait = 3 } },
+	{ Id = "rebirth1", Icon = "♻️", Name = "Fresh Start", Text = "Rebirth once", Stat = "Rebirths", Goal = 1, Reward = { Cash = 5000, LuckMinutes = 15 } },
+	{ Id = "rebirth5", Icon = "♻️", Name = "Reborn", Text = "Rebirth 5 times", Stat = "Rebirths", Goal = 5, Reward = { Cash = 100000, MysteryBait = 3 } },
+	{ Id = "base10", Icon = "🏠", Name = "Home Improver", Text = "Buy 10 base upgrades", Stat = "Upgrades", Goal = 10, Reward = { Cash = 25000, LuckMinutes = 15 } },
+} :: { Award }
+
+------------------------------------------------------------------------
+-- Basis-Ausbau (bleibt beim Rebirth erhalten). Preis = Cost * Growth ^ Stufe
+------------------------------------------------------------------------
+export type Upgrade = { Id: string, Icon: string, Name: string, Text: string, Max: number, Cost: number, Growth: number, Step: number }
+
+Config.Upgrades = {
+	{ Id = "Filter", Icon = "💧", Name = "Water Filter", Text = "+10% fish income per level", Max = 8, Cost = 2000, Growth = 3.5, Step = 0.1 },
+	{ Id = "Tanks", Icon = "🐠", Name = "Extra Tanks", Text = "+1 aquarium slot per level", Max = 5, Cost = 5000, Growth = 6, Step = 1 },
+	{ Id = "Lock", Icon = "🔒", Name = "Strong Lock", Text = "+10s base lock per level", Max = 6, Cost = 3000, Growth = 3, Step = 10 },
+	{ Id = "Sticky", Icon = "🍯", Name = "Sticky Floor", Text = "Thieves run slower with your fish", Max = 5, Cost = 4000, Growth = 4, Step = 0.5 },
+	{ Id = "Night", Icon = "🌙", Name = "Night Pump", Text = "+10% offline earnings per level", Max = 5, Cost = 4000, Growth = 4, Step = 0.1 },
+} :: { Upgrade }
+
+-- Aussehen der Basis nach gekauften Stufen insgesamt
+export type Look = { At: number, Name: string, Material: Enum.Material, Floor: Color3?, Trim: Color3? }
+
+Config.BaseLooks = {
+	{ At = 0, Name = "Wood", Material = Enum.Material.WoodPlanks, Floor = nil, Trim = nil },
+	{ At = 5, Name = "Stone", Material = Enum.Material.Slate, Floor = Color3.fromRGB(150, 155, 165), Trim = Color3.fromRGB(210, 215, 225) },
+	{ At = 12, Name = "Marble", Material = Enum.Material.Marble, Floor = Color3.fromRGB(240, 238, 230), Trim = Color3.fromRGB(90, 190, 255) },
+	{ At = 20, Name = "Gold", Material = Enum.Material.Foil, Floor = Color3.fromRGB(235, 185, 70), Trim = Color3.fromRGB(255, 225, 110) },
+	{ At = 29, Name = "Galaxy", Material = Enum.Material.Glacier, Floor = Color3.fromRGB(75, 45, 140), Trim = Color3.fromRGB(255, 120, 240) },
+} :: { Look }
 
 Config.Friends = {
 	BoostPerFriend = 0.1, -- +10 % Geld pro Freund im Server
@@ -313,6 +420,15 @@ for _, m in Config.Mutations do
 	Config.MutationById[m.Id] = m
 end
 
+Config.AwardById = {} :: { [string]: Award }
+for _, a in Config.Awards do
+	Config.AwardById[a.Id] = a
+end
+Config.UpgradeById = {} :: { [string]: Upgrade }
+for _, u in Config.Upgrades do
+	Config.UpgradeById[u.Id] = u
+end
+
 Config.Tutorial = {
 	"Welcome to REEL THIEVES! 🎣",
 	"Walk onto a dock. HOLD click (or Q) and let go to cast!",
@@ -320,6 +436,7 @@ Config.Tutorial = {
 	"Put fish in your aquarium (🎒 Bag) – they earn cash every second.",
 	"Step on the GREEN pad at your base to collect cash.",
 	"Steal fish from other bases… and lock yours with the RED button!",
+	"Fill your Fish Book, claim Awards and upgrade your Base! 🏆",
 }
 
 return Config
@@ -491,9 +608,72 @@ function FishLogic.RebirthCost(rebirths: number): number
 	return Config.Rebirth.BaseCost * (Config.Rebirth.Growth ^ rebirths)
 end
 
-function FishLogic.TankSlots(rebirths: number, hasBigAquarium: boolean): number
+function FishLogic.UpgradeLevel(upgrades: { [string]: number }, id: string): number
+	return math.clamp(upgrades[id] or 0, 0, Config.UpgradeById[id].Max)
+end
+
+function FishLogic.UpgradeCost(upgrade: Config.Upgrade, level: number): number
+	return math.floor(upgrade.Cost * (upgrade.Growth ^ level) + 0.5)
+end
+
+-- Wirkung einer Verbesserung, z. B. Filter Stufe 3 = 0.3
+function FishLogic.UpgradeBonus(upgrades: { [string]: number }, id: string): number
+	return FishLogic.UpgradeLevel(upgrades, id) * Config.UpgradeById[id].Step
+end
+
+function FishLogic.TotalUpgrades(upgrades: { [string]: number }): number
+	local n = 0
+	for _, u in Config.Upgrades do
+		n += FishLogic.UpgradeLevel(upgrades, u.Id)
+	end
+	return n
+end
+
+-- Aktuelles Aussehen der Basis und das nächste (nil = Maximum)
+function FishLogic.BaseLook(total: number): (Config.Look, Config.Look?)
+	local index = 1
+	for i, look in Config.BaseLooks do
+		if total >= look.At then
+			index = i
+		end
+	end
+	return Config.BaseLooks[index], Config.BaseLooks[index + 1]
+end
+
+-- Fortschritt einer Auszeichnung. data = Profil (Server) oder Spielstand (Client)
+function FishLogic.AwardProgress(data: any, award: Config.Award): number
+	if award.Stat == "Caught" then
+		return data.Caught
+	elseif award.Stat == "Steals" then
+		return data.Steals
+	elseif award.Stat == "Earned" then
+		return data.TotalEarned
+	elseif award.Stat == "Rebirths" then
+		return data.Rebirths
+	elseif award.Stat == "Upgrades" then
+		return FishLogic.TotalUpgrades(data.Upgrades)
+	end
+	local n = 0
+	if award.Stat == "Species" then
+		for _, def in Config.Fish do
+			if data.Index[def.Id] then
+				n += 1
+			end
+		end
+	elseif award.Stat == "Rarity" and award.Rarity then
+		local rank = Config.RarityRank[award.Rarity]
+		for _, def in Config.Fish do
+			if Config.RarityRank[def.Rarity] >= rank then
+				n += data.FishCount[def.Id] or 0
+			end
+		end
+	end
+	return n
+end
+
+function FishLogic.TankSlots(rebirths: number, hasBigAquarium: boolean, tankLevel: number): number
 	local extra = math.min(rebirths * Config.Rebirth.ExtraTankPerRebirth, Config.Rebirth.MaxExtraTanks)
-	local slots = Config.BaseTanks + extra + (if hasBigAquarium then 5 else 0)
+	local slots = Config.BaseTanks + extra + (if hasBigAquarium then 5 else 0) + tankLevel
 	return math.min(slots, Config.MaxTanks)
 end
 
@@ -561,6 +741,7 @@ function FishModel.Build(fishId: string, mutation: string, scale: number): Model
 
 	local bodyColor = def.Color
 	local accentColor = def.Accent
+	local rarityColor = Config.RarityById[def.Rarity].Color
 	local material = Enum.Material.SmoothPlastic
 	if mut then
 		if mut.Color then
@@ -619,8 +800,20 @@ function FishModel.Build(fishId: string, mutation: string, scale: number): Model
 		weld(body, pupil)
 	end
 
-	-- Krone für Secret-Fische
-	if def.Rarity == "Secret" or def.Rarity == "Mythic" then
+	-- Leuchtender Ring für Celestial-Fische
+	if def.Rarity == "Celestial" then
+		for i, tilt in { 20, -20 } do
+			local ring = newPart("Ring", Vector3.new(0.08 * s, 2.6 * s, 2.6 * s), if i == 1 then accentColor else rarityColor, Enum.Material.Neon)
+			ring.Shape = Enum.PartType.Cylinder
+			ring.Transparency = 0.45
+			ring.CFrame = cf * CFrame.new(-0.2 * s, 0, 0) * CFrame.Angles(0, math.rad(tilt), 0)
+			ring.Parent = model
+			weld(body, ring)
+		end
+	end
+
+	-- Krone ab Mythic
+	if Config.RarityRank[def.Rarity] >= Config.RarityRank.Mythic then
 		local crown = newPart("Crown", Vector3.new(0.3 * s, 0.7 * s, 0.7 * s), Color3.fromRGB(255, 210, 60), Enum.Material.Foil)
 		crown.Shape = Enum.PartType.Cylinder
 		crown.CFrame = cf * CFrame.new(0.5 * s, 0.85 * s, 0) * CFrame.Angles(0, 0, math.rad(90))
@@ -792,6 +985,7 @@ type Plot = {
 	Stealing: { [number]: Player },
 	TakePrompts: { ProximityPrompt },
 	StealPrompts: { ProximityPrompt },
+	LookParts: { { Part: BasePart, Color: Color3 } }, -- Boden und Kanten mit Grundfarbe
 }
 
 local BaseService = {}
@@ -898,11 +1092,26 @@ local function renderTank(plot: Plot, index: number)
 	steal.Enabled = true
 end
 
+-- Boden und Kanten passend zum Ausbau färben (ohne Besitzer: Holz)
+local function applyLook(plot: Plot)
+	local profile = if plot.Owner then Data.Get(plot.Owner) else nil
+	local look = FishLogic.BaseLook(if profile then FishLogic.TotalUpgrades(profile.Upgrades) else 0)
+	for _, entry in plot.LookParts do
+		if entry.Part.Name == "Floor" then
+			entry.Part.Material = look.Material
+			entry.Part.Color = look.Floor or entry.Color
+		else
+			entry.Part.Color = look.Trim or entry.Color
+		end
+	end
+end
+
 function BaseService.Render(player: Player)
 	local plot = plotOf(player)
 	if not plot then
 		return
 	end
+	applyLook(plot)
 	for i = 1, #plot.Info.Pads do
 		if not plot.Stealing[i] then
 			renderTank(plot, i)
@@ -1028,7 +1237,7 @@ local function startSteal(thief: Player, plot: Plot, index: number)
 	local hum = if thiefChar then thiefChar:FindFirstChildOfClass("Humanoid") else nil
 	local oldSpeed = if hum then hum.WalkSpeed else 16
 	if hum then
-		hum.WalkSpeed = Config.Steal.CarryWalkSpeed
+		hum.WalkSpeed = Config.Steal.CarryWalkSpeed - FishLogic.UpgradeBonus(ownerProfile.Upgrades, "Sticky")
 	end
 
 	local fishName = FishLogic.DisplayName(item)
@@ -1086,6 +1295,7 @@ local function startSteal(thief: Player, plot: Plot, index: number)
 			table.insert(thiefProfile.Bag, item)
 		end
 		thiefProfile.Index[item.Id] = true
+		thiefProfile.Steals += 1
 		renderTank(plot, index)
 		State.MarkDirty(owner)
 		State.MarkDirty(thief)
@@ -1119,7 +1329,9 @@ local function tryLock(plot: Plot, player: Player)
 	if now < plot.LockedUntil or now < plot.CooldownUntil then
 		return
 	end
-	plot.LockedUntil = now + Config.Steal.LockDuration
+	local profile = Data.Get(player)
+	local duration = Config.Steal.LockDuration + (if profile then FishLogic.UpgradeBonus(profile.Upgrades, "Lock") else 0)
+	plot.LockedUntil = now + duration
 	plot.CooldownUntil = plot.LockedUntil + Config.Steal.LockCooldown
 	setLockVisual(plot)
 	-- Fremde aus der Basis werfen
@@ -1131,7 +1343,7 @@ local function tryLock(plot: Plot, player: Player)
 			end
 		end
 	end
-	Remotes.NotifyPlayer(player, "🔒 Base locked for " .. Config.Steal.LockDuration .. "s", GREEN)
+	Remotes.NotifyPlayer(player, "🔒 Base locked for " .. duration .. "s", GREEN)
 end
 
 ------------------------------------------------------------------------
@@ -1196,6 +1408,7 @@ function BaseService.Release(player: Player)
 	plot.Owner = nil
 	plot.LockedUntil = 0
 	setLockVisual(plot)
+	applyLook(plot)
 	plot.Info.SignLabel.Text = "Empty Base"
 	plot.Info.CollectLabel.Text = ""
 	plot.Info.LockLabel.Text = "🔓 LOCK BASE"
@@ -1284,8 +1497,14 @@ function BaseService.Init(map: MapBuilder.MapInfo)
 			Stealing = {},
 			TakePrompts = {},
 			StealPrompts = {},
+			LookParts = {},
 		}
 		plots[i] = plot
+		for _, d in info.Model:GetChildren() do
+			if d:IsA("BasePart") and (d.Name == "Floor" or d.Name == "Trim") then
+				table.insert(plot.LookParts, { Part = d, Color = d.Color })
+			end
+		end
 		for index, pad in info.Pads do
 			local take = makePrompt(pad, "Take to bag", "Take", 0)
 			local steal = makePrompt(pad, "STEAL", "Steal", Config.Steal.HoldTime)
@@ -1407,6 +1626,11 @@ export type Profile = {
 	LastSeen: number,
 	TutorialDone: boolean,
 	NextUid: number,
+	Steals: number,
+	FishCount: { [string]: number }, -- Fänge pro Fischart
+	FishBest: { [string]: number }, -- schwerster Fang pro Fischart
+	Awards: { [string]: boolean }, -- abgeholte Auszeichnungen
+	Upgrades: { [string]: number }, -- Stufen des Basis-Ausbaus
 	NoSave: boolean?,
 }
 
@@ -1449,6 +1673,11 @@ local function newProfile(): Profile
 		LastSeen = 0,
 		TutorialDone = false,
 		NextUid = 1,
+		Steals = 0,
+		FishCount = {},
+		FishBest = {},
+		Awards = {},
+		Upgrades = {},
 	}
 end
 
@@ -1486,6 +1715,7 @@ local NUMBER_FIELDS = {
 	"ReferralsClaimed",
 	"LastSeen",
 	"NextUid",
+	"Steals",
 }
 
 local function reconcile(saved: any): Profile
@@ -1505,11 +1735,20 @@ local function reconcile(saved: any): Profile
 	if type(saved.Rod) == "string" and Config.RodById[saved.Rod] then
 		p.Rod = saved.Rod
 	end
-	for _, field in { "Rods", "Index", "Codes" } do
+	for _, field in { "Rods", "Index", "Codes", "Awards" } do
 		if type(saved[field]) == "table" then
 			for k, v in saved[field] do
 				if type(k) == "string" and v == true then
 					pAny[field][k] = true
+				end
+			end
+		end
+	end
+	for _, field in { "FishCount", "FishBest", "Upgrades" } do
+		if type(saved[field]) == "table" then
+			for k, v in saved[field] do
+				if type(k) == "string" and type(v) == "number" and v == v then
+					pAny[field][k] = v
 				end
 			end
 		end
@@ -1889,6 +2128,8 @@ local function result(player: Player, token: any, success: any): any
 	local isNew = not profile.Index[item.Id]
 	profile.Index[item.Id] = true
 	profile.Caught += 1
+	profile.FishCount[item.Id] = (profile.FishCount[item.Id] or 0) + 1
+	profile.FishBest[item.Id] = math.max(profile.FishBest[item.Id] or 0, item.W)
 	State.MarkDirty(player)
 
 	local def = Config.FishById[item.Id]
@@ -2098,6 +2339,7 @@ local ShopService = require(script.Parent.ShopService)
 local RewardService = require(script.Parent.RewardService)
 local MonetizationService = require(script.Parent.MonetizationService)
 local EventService = require(script.Parent.EventService)
+local ProgressService = require(script.Parent.ProgressService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 
 local map = MapBuilder.Build()
@@ -2107,6 +2349,7 @@ ShopService.Init()
 RewardService.Init()
 MonetizationService.Init()
 EventService.Init()
+ProgressService.Init()
 LeaderboardService.Init(map.Leaderboards)
 
 Remotes.TutorialDone.OnServerEvent:Connect(function(player)
@@ -2125,7 +2368,7 @@ local function offlineEarnings(player: Player, profile: Data.Profile)
 		return
 	end
 	local income = BaseService.IncomeOf(player, profile)
-	local amount = math.floor(income * seconds * Config.OfflineEarnings.Rate)
+	local amount = math.floor(income * seconds * (Config.OfflineEarnings.Rate + FishLogic.UpgradeBonus(profile.Upgrades, "Night")))
 	if amount > 0 then
 		profile.Stored += amount
 		Remotes.NotifyPlayer(player, "🌙 While you were away your fish earned " .. Format.Cash(amount) .. "! Collect it at your base.", Color3.fromRGB(150, 200, 255))
@@ -2866,6 +3109,72 @@ return MonetizationService
       </Item>
       <Item class="ModuleScript" referent="18">
         <Properties>
+          <string name="Name">ProgressService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Auszeichnungen abholen und Basis-Verbesserungen kaufen. Der Server prüft alles selbst.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
+local Data = require(script.Parent.Data)
+local State = require(script.Parent.State)
+local Remotes = require(script.Parent.Remotes)
+local BaseService = require(script.Parent.BaseService)
+local RewardService = require(script.Parent.RewardService)
+
+local ProgressService = {}
+
+local function claimAward(player: Player, awardId: any): (boolean, string)
+	local profile = Data.Get(player)
+	local award = if type(awardId) == "string" then Config.AwardById[awardId] else nil
+	if not profile or not award then
+		return false, "Unknown award"
+	end
+	if profile.Awards[award.Id] then
+		return false, "Already claimed"
+	end
+	if FishLogic.AwardProgress(profile, award) < award.Goal then
+		return false, "Not finished yet"
+	end
+	profile.Awards[award.Id] = true
+	local text = RewardService.Grant(player, award.Reward, true)
+	return true, "🏆 " .. award.Name .. ": " .. text
+end
+
+local function buyUpgrade(player: Player, upgradeId: any): (boolean, string)
+	local profile = Data.Get(player)
+	local upgrade = if type(upgradeId) == "string" then Config.UpgradeById[upgradeId] else nil
+	if not profile or not upgrade then
+		return false, "Unknown upgrade"
+	end
+	local level = FishLogic.UpgradeLevel(profile.Upgrades, upgrade.Id)
+	if level >= upgrade.Max then
+		return false, "Already at max level"
+	end
+	local cost = FishLogic.UpgradeCost(upgrade, level)
+	if profile.Cash < cost then
+		return false, "You need " .. Format.Cash(cost)
+	end
+	profile.Cash -= cost
+	profile.Upgrades[upgrade.Id] = level + 1
+	BaseService.Refresh(player)
+	State.MarkDirty(player)
+	return true, string.format("%s %s is now level %d!", upgrade.Icon, upgrade.Name, level + 1)
+end
+
+function ProgressService.Init()
+	Remotes.ClaimAward.OnServerInvoke = claimAward
+	Remotes.BuyUpgrade.OnServerInvoke = buyUpgrade
+end
+
+return ProgressService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="19">
+        <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[--!strict
 -- Legt alle Remotes an. Client findet sie unter ReplicatedStorage.Remotes.
@@ -2902,6 +3211,8 @@ local Remotes = {
 	Redeem = func("Redeem"),
 	ClaimDaily = func("ClaimDaily"),
 	ClaimPlaytime = func("ClaimPlaytime"),
+	ClaimAward = func("ClaimAward"), -- (awardId) -> ok, message
+	BuyUpgrade = func("BuyUpgrade"), -- (upgradeId) -> ok, message
 	TutorialDone = event("TutorialDone"),
 }
 
@@ -2919,7 +3230,7 @@ return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">RewardService</string>
           <string name="Source"><![CDATA[--!strict
@@ -3196,7 +3507,7 @@ return RewardService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="20">
+      <Item class="ModuleScript" referent="21">
         <Properties>
           <string name="Name">ShopService</string>
           <string name="Source"><![CDATA[--!strict
@@ -3410,7 +3721,7 @@ return ShopService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="21">
+      <Item class="ModuleScript" referent="22">
         <Properties>
           <string name="Name">State</string>
           <string name="Source"><![CDATA[--!strict
@@ -3483,6 +3794,7 @@ function State.CashMult(player: Player, profile: Data.Profile): number
 	local rt = runtimes[player]
 	local mult = 1 + Config.Rebirth.CashBonus * profile.Rebirths
 	mult *= 1 + Config.IndexBonusPerFish * State.IndexCount(profile)
+	mult *= 1 + FishLogic.UpgradeBonus(profile.Upgrades, "Filter")
 	if rt then
 		if rt.Passes.DoubleCash then
 			mult *= 2
@@ -3561,7 +3873,7 @@ function State.MarkDirty(player: Player)
 end
 
 function State.TankSlots(player: Player, profile: Data.Profile): number
-	return FishLogic.TankSlots(profile.Rebirths, State.HasPass(player, "BigAquarium"))
+	return FishLogic.TankSlots(profile.Rebirths, State.HasPass(player, "BigAquarium"), FishLogic.UpgradeLevel(profile.Upgrades, "Tanks"))
 end
 
 local function leaderstats(player: Player, profile: Data.Profile)
@@ -3631,6 +3943,11 @@ function State.Snapshot(player: Player): any
 		NoSave = profile.NoSave == true,
 		TutorialDone = profile.TutorialDone,
 		TotalEarned = profile.TotalEarned,
+		Steals = profile.Steals,
+		FishCount = profile.FishCount,
+		FishBest = profile.FishBest,
+		Awards = profile.Awards,
+		Upgrades = profile.Upgrades,
 	}
 end
 
@@ -3660,25 +3977,182 @@ return State
       </Item>
     </Item>
   </Item>
-  <Item class="SoundService" referent="22">
+  <Item class="SoundService" referent="23">
     <Properties>
       <string name="Name">SoundService</string>
       <bool name="RespectFilteringEnabled">true</bool>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="23">
+  <Item class="StarterPlayer" referent="24">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="24">
+    <Item class="StarterPlayerScripts" referent="25">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="25">
+      <Item class="Folder" referent="26">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="ModuleScript" referent="26">
+        <Item class="ModuleScript" referent="27">
+          <Properties>
+            <string name="Name">FishBook</string>
+            <string name="Source"><![CDATA[--!strict
+-- Fischbuch: alle Fische als 3D-Karten. Unentdeckte Fische erscheinen als schwarze Umrisse.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local FishModel = require(ReplicatedStorage.Shared.FishModel)
+local Ui = require(script.Parent.Ui)
+
+local FishBook = {}
+
+local C = Ui.Colors
+local DARK = Color3.fromRGB(25, 28, 40)
+
+type Card = { Button: TextButton, View: ViewportFrame, Name: TextLabel, Known: boolean? }
+
+-- Zeigt einen Fisch im Fenster, unbekannte nur als Umriss
+local function showFish(view: ViewportFrame, fishId: string, known: boolean)
+	view:ClearAllChildren()
+	local model = FishModel.Build(fishId, "", 1 / Config.FishById[fishId].Size)
+	if not known then
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Color = Color3.fromRGB(5, 6, 12)
+				d.Material = Enum.Material.SmoothPlastic
+			end
+		end
+	end
+	model:PivotTo(CFrame.new())
+	model.Parent = view
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 35
+	camera.CFrame = CFrame.lookAt(Vector3.new(1.2, 0.9, 6.5), Vector3.new(-0.3, 0.05, 0))
+	camera.Parent = view
+	view.CurrentCamera = camera
+end
+
+local function viewport(props: { [string]: any }): ViewportFrame
+	props.BackgroundTransparency = 1
+	props.Ambient = Color3.fromRGB(190, 190, 200)
+	props.LightColor = Color3.new(1, 1, 1)
+	props.LightDirection = Vector3.new(-1, -1.5, -1)
+	return Ui.new("ViewportFrame", props)
+end
+
+function FishBook.Init(panel: Ui.Panel): (any) -> ()
+	local header = Ui.label({ Text = "", Size = UDim2.new(1, 0, 0, 28), Parent = panel.Body })
+	local barBack = Ui.new("Frame", { Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 10), BackgroundColor3 = DARK, Parent = panel.Body })
+	Ui.corner(5).Parent = barBack
+	local bar = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.Purple, Parent = barBack })
+	Ui.corner(5).Parent = bar
+
+	local grid = Ui.scroll(panel.Body, { Position = UDim2.fromOffset(0, 50), Size = UDim2.new(0.64, -6, 1, -50) })
+	Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -12, 0, 92), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
+	Ui.padding(4).Parent = grid
+
+	local detail = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 50), Size = UDim2.new(0.36, -6, 1, -50), BackgroundColor3 = C.PanelLight, Parent = panel.Body })
+	Ui.corner(12).Parent = detail
+	local detailStroke = Ui.stroke(3)
+	detailStroke.Parent = detail
+	local detailView = viewport({ Size = UDim2.fromScale(1, 0.4), Parent = detail })
+	local detailName = Ui.label({ Text = "", Position = UDim2.new(0, 8, 0.4, 0), Size = UDim2.new(1, -16, 0.1, 0), Parent = detail })
+	local detailRarity = Ui.label({ Text = "", Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.new(1, -16, 0.07, 0), Parent = detail })
+	local detailText = Ui.label({ Text = "", TextColor3 = C.Sub, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.new(0, 10, 0.59, 0), Size = UDim2.new(1, -20, 0.39, 0), Parent = detail })
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 18, Parent = detailText })
+
+	local cards: { [string]: Card } = {}
+	local selected = Config.Fish[1].Id
+	local shownKey = ""
+	local state: any = nil
+
+	local function renderDetail()
+		if not state then
+			return
+		end
+		local def = Config.FishById[selected]
+		local known = state.Index[selected] == true
+		local rarity = Config.RarityById[def.Rarity]
+		local key = selected .. tostring(known)
+		if key ~= shownKey then
+			shownKey = key
+			showFish(detailView, selected, known)
+		end
+		detailStroke.Color = rarity.Color
+		detailName.Text = if known then def.Name else "???"
+		detailRarity.Text = def.Rarity
+		detailRarity.TextColor3 = rarity.Color
+		local places = {}
+		for _, zoneId in def.Zones do
+			table.insert(places, Config.Zones[zoneId].Name)
+		end
+		local lines = { "📍 " .. table.concat(places, ", ") }
+		if known then
+			table.insert(lines, string.format("⚖️ %s-%s kg", Format.Number(def.MinW), Format.Number(def.MaxW)))
+			table.insert(lines, "💰 about " .. Format.Cash(def.Value))
+			table.insert(lines, "🎣 Caught: " .. Format.Number(state.FishCount[selected] or 0))
+			local best = state.FishBest[selected]
+			if best then
+				table.insert(lines, "🏅 Record: " .. Format.Number(best) .. " kg")
+			end
+		else
+			table.insert(lines, "Catch it to fill this page!")
+		end
+		detailText.Text = table.concat(lines, "\n")
+	end
+
+	local function buildCards()
+		for i, def in Config.Fish do
+			local button = Ui.button({ Text = "", LayoutOrder = i, BackgroundColor3 = DARK, Parent = grid }, function()
+				selected = def.Id
+				renderDetail()
+			end)
+			local view = viewport({ Size = UDim2.fromScale(1, 0.68), Parent = button })
+			local name = Ui.label({ Text = "???", Position = UDim2.fromScale(0, 0.7), Size = UDim2.fromScale(1, 0.3), Parent = button })
+			cards[def.Id] = { Button = button, View = view, Name = name, Known = nil }
+		end
+	end
+
+	-- Karten werden nur neu gezeichnet, wenn sich bei ihnen etwas geändert hat
+	return function(newState: any)
+		state = newState
+		if next(cards) == nil then
+			buildCards()
+		end
+		local found = 0
+		for _, def in Config.Fish do
+			local card = cards[def.Id]
+			local known = state.Index[def.Id] == true
+			if known then
+				found += 1
+			end
+			if card.Known ~= known then
+				card.Known = known
+				showFish(card.View, def.Id, known)
+				card.Name.Text = if known then def.Name else "???"
+				card.Button.BackgroundColor3 = if known then C.PanelLight else DARK
+				local stroke = card.Button:FindFirstChildOfClass("UIStroke")
+				if stroke then
+					stroke.Color = Config.RarityById[def.Rarity].Color
+					stroke.Transparency = if known then 0 else 0.6
+				end
+			end
+		end
+		header.Text = string.format("Discovered %d/%d  •  +%d%% cash bonus", found, #Config.Fish, math.floor(found * Config.IndexBonusPerFish * 100 + 0.5))
+		bar.Size = UDim2.fromScale(found / #Config.Fish, 1)
+		renderDetail()
+	end
+end
+
+return FishBook
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="28">
           <Properties>
             <string name="Name">Fishing</string>
             <string name="Source"><![CDATA[--!strict
@@ -4211,7 +4685,7 @@ return Fishing
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="27">
+        <Item class="LocalScript" referent="29">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[--!strict
@@ -4234,6 +4708,8 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
 local Ui = require(script.Parent.Ui)
 local Fishing = require(script.Parent.Fishing)
+local FishBook = require(script.Parent.FishBook)
+local Progress = require(script.Parent.Progress)
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -4338,8 +4814,8 @@ Ui.stroke(4).Parent = cashPill
 local cashLabel = Ui.label({ Text = "💰 $0", Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 2), TextColor3 = Color3.fromRGB(140, 255, 140), Parent = cashPill })
 local incomeLabel = Ui.label({ Text = "+$0/s", Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 34), TextColor3 = C.Sub, Parent = cashPill })
 
--- Boosts oben links neben der Seitenleiste (rechts liegt die Roblox-Spielerliste)
-local boostList = Ui.new("Frame", { Position = UDim2.fromOffset(94, 8), Size = UDim2.fromOffset(155, 200), BackgroundTransparency = 1, Parent = screen })
+-- Boosts oben links (rechts liegt die Roblox-Spielerliste)
+local boostList = Ui.new("Frame", { Position = UDim2.fromOffset(174, 66), Size = UDim2.fromOffset(155, 200), BackgroundTransparency = 1, Parent = screen })
 Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = boostList })
 
 local function boostRow(order: number, color: Color3): TextLabel
@@ -4358,7 +4834,9 @@ local nextEventRow = boostRow(7, C.Sub)
 ------------------------------------------------------------------------
 local bagPanel = Ui.panel(screen, "🎒 Bag", C.Blue)
 local shopPanel = Ui.panel(screen, "🛒 Shop", C.Gold)
-local indexPanel = Ui.panel(screen, "📖 Fish Index", C.Purple)
+local indexPanel = Ui.panel(screen, "📖 Fish Book", C.Purple)
+local awardsPanel = Ui.panel(screen, "🏆 Awards", C.Gold)
+local basePanel = Ui.panel(screen, "🏠 Base Upgrades", C.Green)
 local rewardsPanel = Ui.panel(screen, "🎁 Rewards", C.Pink)
 local rebirthPanel = Ui.panel(screen, "♻️ Rebirth", Color3.fromRGB(120, 70, 220))
 
@@ -4489,6 +4967,7 @@ local SOURCE_TEXT = {
 	Code = "🎟️ Secret code (check our TikTok!)",
 	Referral = "💌 Invite " .. Config.Friends.ReferralRodAt .. " friends",
 	GamePass = "💎 Game pass",
+	Award = "🏆 Discover 30 species",
 }
 
 renderShop = function()
@@ -4521,6 +5000,8 @@ renderShop = function()
 						if id > 0 then
 							MarketplaceService:PromptGamePassPurchase(player, id)
 						end
+					elseif rod.Source == "Award" then
+						awardsPanel.Open()
 					else
 						rewardsPanel.Open()
 					end
@@ -4573,32 +5054,11 @@ end
 ------------------------------------------------------------------------
 -- Index
 ------------------------------------------------------------------------
-local indexHeader = Ui.label({ Text = "", Size = UDim2.new(1, 0, 0, 34), Parent = indexPanel.Body })
-local indexGrid = Ui.scroll(indexPanel.Body, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 1, -42) })
-Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(128, 70), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = indexGrid })
-Ui.padding(4).Parent = indexGrid
-
+local drawBook = FishBook.Init(indexPanel)
 local function renderIndex()
-	if not S then
-		return
+	if S then
+		drawBook(S)
 	end
-	Ui.clear(indexGrid)
-	local found = 0
-	for i, def in Config.Fish do
-		local known = S.Index[def.Id] == true
-		if known then
-			found += 1
-		end
-		local rarity = Config.RarityById[def.Rarity]
-		local cell = Ui.new("Frame", { BackgroundColor3 = if known then C.PanelLight else Color3.fromRGB(25, 28, 40), LayoutOrder = i, Parent = indexGrid })
-		Ui.corner(10).Parent = cell
-		local stroke = Ui.stroke(3)
-		stroke.Color = if known then rarity.Color else C.Grey
-		stroke.Parent = cell
-		Ui.label({ Text = if known then def.Name else "???", Size = UDim2.new(1, -8, 0.55, 0), Position = UDim2.fromOffset(4, 2), Parent = cell })
-		Ui.label({ Text = def.Rarity, TextColor3 = if known then rarity.Color else C.Grey, Position = UDim2.fromScale(0, 0.58), Size = UDim2.new(1, 0, 0.36, 0), Parent = cell })
-	end
-	indexHeader.Text = string.format("Discovered %d/%d  •  +%d%% cash bonus", found, #Config.Fish, math.floor(found * Config.IndexBonusPerFish * 100 + 0.5))
 end
 
 ------------------------------------------------------------------------
@@ -4745,6 +5205,22 @@ local function updateRewardTimers(): boolean
 end
 
 ------------------------------------------------------------------------
+-- Auszeichnungen und Basis-Ausbau
+------------------------------------------------------------------------
+local drawAwards, countAwards = Progress.Awards(awardsPanel, call, notify, rewardText)
+local drawUpgrades = Progress.Upgrades(basePanel, call, notify)
+local function renderAwards()
+	if S then
+		drawAwards(S)
+	end
+end
+local function renderUpgrades()
+	if S then
+		drawUpgrades(S)
+	end
+end
+
+------------------------------------------------------------------------
 -- Rebirth
 ------------------------------------------------------------------------
 local rebirthInfo = Ui.label({ Text = "", TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Size = UDim2.new(1, 0, 0.62, 0), TextScaled = true, Parent = rebirthPanel.Body })
@@ -4773,10 +5249,11 @@ local function renderRebirth()
 		end
 	end
 	rebirthInfo.Text = string.format(
-		"Rebirths: %d\nCost: %s\n✨ Cash x%.1f  •  +1 aquarium slot%s\n⚠️ Resets cash, bag and aquarium. Keeps rods, index and passes.",
+		"Rebirths: %d\nCost: %s\n✨ Cash x%.1f%s%s\n⚠️ Resets cash, bag and aquarium. Keeps rods, fish book, awards, base upgrades and passes.",
 		S.Rebirths,
 		Format.Cash(cost),
 		nextMult,
+		if S.Rebirths < Config.Rebirth.MaxExtraTanks then "  •  +1 aquarium slot" else "",
 		unlock
 	)
 	rebirthBar.Size = UDim2.fromScale(math.clamp(S.Cash / cost, 0, 1), 1)
@@ -4786,25 +5263,33 @@ end
 ------------------------------------------------------------------------
 -- Linke Knopfleiste
 ------------------------------------------------------------------------
-local sideBar = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(74, 6 * 80), BackgroundTransparency = 1, Parent = screen })
+local sideBar = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(154, 4 * 80), BackgroundTransparency = 1, Parent = screen })
 local sideGrid = Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(72, 72), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = sideBar })
 
--- Kleine Bildschirme (Handy): zwei Spalten oben links, damit der Steuerkreis unten frei bleibt
+-- Kleine Bildschirme (Handy): drei Spalten oben links, damit der Steuerkreis unten frei bleibt
 local function layoutHud()
 	if screen.AbsoluteSize.Y < 500 then
 		sideBar.AnchorPoint = Vector2.zero
 		sideBar.Position = UDim2.fromOffset(8, 4)
-		sideBar.Size = UDim2.fromOffset(112, 168)
+		sideBar.Size = UDim2.fromOffset(170, 168)
 		sideGrid.CellSize = UDim2.fromOffset(52, 52)
 		sideGrid.CellPadding = UDim2.fromOffset(6, 6)
-		boostList.Position = UDim2.fromOffset(128, 66)
+		boostList.Position = UDim2.fromOffset(186, 66)
 	else
 		sideBar.AnchorPoint = Vector2.new(0, 0.5)
 		sideBar.Position = UDim2.new(0, 10, 0.5, 0)
-		sideBar.Size = UDim2.fromOffset(74, 6 * 80)
+		sideBar.Size = UDim2.fromOffset(154, 4 * 80)
 		sideGrid.CellSize = UDim2.fromOffset(72, 72)
 		sideGrid.CellPadding = UDim2.fromOffset(8, 8)
-		boostList.Position = UDim2.fromOffset(94, 8)
+		boostList.Position = UDim2.fromOffset(174, 66)
+	end
+	-- Fenster so weit nach rechts rücken, dass die Knopfleiste nichts verdeckt
+	local width = screen.AbsoluteSize.X
+	local margin = (width - math.clamp(width * 0.62, 320, 760)) / 2
+	local barRight = sideBar.Position.X.Offset + sideBar.Size.X.Offset + 14
+	local shift = math.clamp(barRight - margin, 0, math.max(0, margin - 8))
+	for _, panel in { bagPanel, shopPanel, indexPanel, rewardsPanel, awardsPanel, basePanel, rebirthPanel } do
+		panel.Frame.Position = UDim2.new(0.5, shift, 0.52, 0)
 	end
 end
 layoutHud()
@@ -4821,15 +5306,18 @@ local function sideButton(order: number, icon: string, text: string, color: Colo
 end
 sideButton(1, "🎒", "Bag", C.Blue, bagPanel.Toggle, "B")
 sideButton(2, "🛒", "Shop", C.Gold, shopPanel.Toggle, "V")
-sideButton(3, "📖", "Index", C.Purple, indexPanel.Toggle, "N")
+sideButton(3, "📖", "Book", C.Purple, indexPanel.Toggle, "N")
 local rewardsButton = sideButton(4, "🎁", "Rewards", C.Pink, rewardsPanel.Toggle, "R")
-sideButton(5, "♻️", "Rebirth", Color3.fromRGB(120, 70, 220), rebirthPanel.Toggle, "T")
-sideButton(6, "💎", "Robux", C.Green, function()
+local awardsButton = sideButton(5, "🏆", "Awards", C.Gold, awardsPanel.Toggle, "G")
+sideButton(6, "🏠", "Base", C.Green, basePanel.Toggle, "H")
+sideButton(7, "♻️", "Rebirth", Color3.fromRGB(120, 70, 220), rebirthPanel.Toggle, "T")
+sideButton(8, "💎", "Robux", C.Green, function()
 	shopTab = "Robux"
 	shopPanel.Open()
 	renderShop()
 end)
 local rewardsBadge = Ui.label({ Text = "!", TextColor3 = C.Red, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -6), Size = UDim2.fromOffset(26, 26), Visible = false, Parent = rewardsButton })
+local awardsBadge = Ui.label({ Text = "!", TextColor3 = C.Red, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -6), Size = UDim2.fromOffset(26, 26), Visible = false, Parent = awardsButton })
 
 bagPanel.OnOpen.Event:Connect(renderBag)
 shopPanel.OnOpen.Event:Connect(renderShop)
@@ -4839,6 +5327,8 @@ rewardsPanel.OnOpen.Event:Connect(function()
 	updateRewardTimers()
 end)
 rebirthPanel.OnOpen.Event:Connect(renderRebirth)
+awardsPanel.OnOpen.Event:Connect(renderAwards)
+basePanel.OnOpen.Event:Connect(renderUpgrades)
 
 -- Tasten: PC-Buchstaben und Controller-Steuerkreuz öffnen Fenster, B-Knopf schließt
 local panelKeys = {
@@ -4847,6 +5337,8 @@ local panelKeys = {
 	[Enum.KeyCode.N] = indexPanel,
 	[Enum.KeyCode.R] = rewardsPanel,
 	[Enum.KeyCode.T] = rebirthPanel,
+	[Enum.KeyCode.G] = awardsPanel,
+	[Enum.KeyCode.H] = basePanel,
 	[Enum.KeyCode.DPadLeft] = bagPanel,
 	[Enum.KeyCode.DPadUp] = shopPanel,
 	[Enum.KeyCode.DPadRight] = rewardsPanel,
@@ -4978,6 +5470,13 @@ stateChanged.Event:Connect(function()
 	if indexPanel.IsOpen() then
 		renderIndex()
 	end
+	if awardsPanel.IsOpen() then
+		renderAwards()
+	end
+	if basePanel.IsOpen() then
+		renderUpgrades()
+	end
+	awardsBadge.Visible = countAwards(S) > 0
 	if rebirthPanel.IsOpen() then
 		renderRebirth()
 	end
@@ -5040,7 +5539,139 @@ Fishing.Init(screen, notify)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="28">
+        <Item class="ModuleScript" referent="30">
+          <Properties>
+            <string name="Name">Progress</string>
+            <string name="Source"><![CDATA[--!strict
+-- Fenster für Auszeichnungen (mit Belohnungen) und Basis-Verbesserungen.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
+local Ui = require(script.Parent.Ui)
+
+local Progress = {}
+
+local C = Ui.Colors
+
+type Notify = (string, Color3?) -> ()
+type Call = (string, ...any) -> (boolean, string)
+type Row = { Frame: Frame, Title: TextLabel, Info: TextLabel, Bar: Frame, Button: TextButton }
+
+local function list(panel: Ui.Panel): ScrollingFrame
+	local scroll = Ui.scroll(panel.Body)
+	Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = scroll })
+	Ui.padding(4).Parent = scroll
+	return scroll
+end
+
+local function makeRow(parent: Instance, order: number, onClick: () -> ()): Row
+	local frame = Ui.new("Frame", { Size = UDim2.new(1, -8, 0, 84), BackgroundColor3 = C.PanelLight, LayoutOrder = order, Parent = parent })
+	Ui.corner(12).Parent = frame
+	Ui.stroke(3).Parent = frame
+	local title = Ui.label({ Text = "", Position = UDim2.fromOffset(12, 6), Size = UDim2.new(0.66, -12, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
+	local info = Ui.label({ Text = "", TextColor3 = C.Sub, Position = UDim2.fromOffset(12, 36), Size = UDim2.new(0.66, -12, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, Parent = frame })
+	local back = Ui.new("Frame", { Position = UDim2.fromOffset(12, 64), Size = UDim2.new(0.66, -12, 0, 10), BackgroundColor3 = Color3.fromRGB(20, 25, 45), Parent = frame })
+	Ui.corner(5).Parent = back
+	local bar = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.Gold, Parent = back })
+	Ui.corner(5).Parent = bar
+	local button = Ui.button({ Text = "", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.new(0.31, 0, 0, 52), Parent = frame }, onClick)
+	return { Frame = frame, Title = title, Info = info, Bar = bar, Button = button }
+end
+
+-- Liefert render(state) und check(state) -> Anzahl abholbarer Auszeichnungen
+function Progress.Awards(panel: Ui.Panel, call: Call, notify: Notify, rewardText: (any) -> string): ((any) -> (), (any) -> number)
+	local rows: { [string]: Row } = {}
+	local scroll = list(panel)
+
+	local function render(state: any)
+		for i, award in Config.Awards do
+			local row = rows[award.Id]
+			if not row then
+				row = makeRow(scroll, i, function()
+					local ok, msg = call("ClaimAward", award.Id)
+					notify(msg, if ok then C.Gold else C.Red)
+				end)
+				row.Title.Text = award.Icon .. " " .. award.Name
+				rows[award.Id] = row
+			end
+			local have = math.min(FishLogic.AwardProgress(state, award), award.Goal)
+			local claimed = state.Awards[award.Id] == true
+			local ready = not claimed and have >= award.Goal
+			row.Info.Text = award.Text .. "  →  " .. rewardText(award.Reward)
+			row.Bar.Size = UDim2.fromScale(have / award.Goal, 1)
+			row.Bar.BackgroundColor3 = if have >= award.Goal then C.Green else C.Gold
+			row.Button.Text = if claimed then "✅" elseif ready then "Claim!" else Format.Number(have) .. "/" .. Format.Number(award.Goal)
+			row.Button.BackgroundColor3 = if ready then C.Green else C.Grey
+			-- Abholbare nach oben, erledigte nach unten
+			row.Frame.LayoutOrder = i + (if claimed then 1000 elseif ready then -1000 else 0)
+		end
+	end
+
+	-- Neue fertige Auszeichnungen einmal melden (nicht beim ersten Laden)
+	local known: { [string]: boolean } = {}
+	local first = true
+	local function check(state: any): number
+		local count = 0
+		for _, award in Config.Awards do
+			if not state.Awards[award.Id] and FishLogic.AwardProgress(state, award) >= award.Goal then
+				count += 1
+				if not known[award.Id] then
+					known[award.Id] = true
+					if not first then
+						notify("🏆 Award unlocked: " .. award.Name .. "! Claim it in Awards.", C.Gold)
+					end
+				end
+			end
+		end
+		first = false
+		return count
+	end
+	return render, check
+end
+
+function Progress.Upgrades(panel: Ui.Panel, call: Call, notify: Notify): (any) -> ()
+	local rows: { [string]: Row } = {}
+	local scroll = list(panel)
+	local header = Ui.label({ Text = "", TextColor3 = C.Sub, Size = UDim2.new(1, -8, 0, 28), LayoutOrder = 0, Parent = scroll })
+
+	return function(state: any)
+		local total = FishLogic.TotalUpgrades(state.Upgrades)
+		local look, nextLook = FishLogic.BaseLook(total)
+		header.Text = "Base look: " .. look.Name .. (if nextLook then string.format("  •  %s at %d/%d upgrades", nextLook.Name, total, nextLook.At) else "  •  MAX")
+		for i, upgrade in Config.Upgrades do
+			local row = rows[upgrade.Id]
+			if not row then
+				row = makeRow(scroll, i, function()
+					local ok, msg = call("BuyUpgrade", upgrade.Id)
+					notify(msg, if ok then C.Gold else C.Red)
+				end)
+				row.Info.Text = upgrade.Text
+				row.Bar.BackgroundColor3 = C.Blue
+				rows[upgrade.Id] = row
+			end
+			local level = FishLogic.UpgradeLevel(state.Upgrades, upgrade.Id)
+			row.Title.Text = string.format("%s %s  %d/%d", upgrade.Icon, upgrade.Name, level, upgrade.Max)
+			row.Bar.Size = UDim2.fromScale(level / upgrade.Max, 1)
+			if level >= upgrade.Max then
+				row.Button.Text = "MAX"
+				row.Button.BackgroundColor3 = C.Grey
+			else
+				local cost = FishLogic.UpgradeCost(upgrade, level)
+				row.Button.Text = Format.Cash(cost)
+				row.Button.BackgroundColor3 = if state.Cash >= cost then C.Green else C.Grey
+			end
+		end
+	end
+end
+
+return Progress
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="31">
           <Properties>
             <string name="Name">Ui</string>
             <string name="Source"><![CDATA[--!strict
@@ -5275,7 +5906,7 @@ return Ui
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="29">
+  <Item class="Workspace" referent="32">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

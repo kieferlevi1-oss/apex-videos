@@ -165,6 +165,8 @@ local function result(player: Player, token: any, success: any): any
 	local isNew = not profile.Index[item.Id]
 	profile.Index[item.Id] = true
 	profile.Caught += 1
+	profile.FishCount[item.Id] = (profile.FishCount[item.Id] or 0) + 1
+	profile.FishBest[item.Id] = math.max(profile.FishBest[item.Id] or 0, item.W)
 	State.MarkDirty(player)
 
 	local def = Config.FishById[item.Id]

@@ -68,6 +68,7 @@ function State.CashMult(player: Player, profile: Data.Profile): number
 	local rt = runtimes[player]
 	local mult = 1 + Config.Rebirth.CashBonus * profile.Rebirths
 	mult *= 1 + Config.IndexBonusPerFish * State.IndexCount(profile)
+	mult *= 1 + FishLogic.UpgradeBonus(profile.Upgrades, "Filter")
 	if rt then
 		if rt.Passes.DoubleCash then
 			mult *= 2
@@ -146,7 +147,7 @@ function State.MarkDirty(player: Player)
 end
 
 function State.TankSlots(player: Player, profile: Data.Profile): number
-	return FishLogic.TankSlots(profile.Rebirths, State.HasPass(player, "BigAquarium"))
+	return FishLogic.TankSlots(profile.Rebirths, State.HasPass(player, "BigAquarium"), FishLogic.UpgradeLevel(profile.Upgrades, "Tanks"))
 end
 
 local function leaderstats(player: Player, profile: Data.Profile)
@@ -216,6 +217,11 @@ function State.Snapshot(player: Player): any
 		NoSave = profile.NoSave == true,
 		TutorialDone = profile.TutorialDone,
 		TotalEarned = profile.TotalEarned,
+		Steals = profile.Steals,
+		FishCount = profile.FishCount,
+		FishBest = profile.FishBest,
+		Awards = profile.Awards,
+		Upgrades = profile.Upgrades,
 	}
 end
 
