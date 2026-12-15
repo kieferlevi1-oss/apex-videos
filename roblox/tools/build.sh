@@ -4,6 +4,7 @@
 set -euo pipefail
 export PATH="$HOME/.cargo/bin:/root/.cargo/bin:/tmp/selene-bin/bin:$PATH"
 GAME="${1:?Pfad zum Spielordner angeben, z. B. spiele/reel-thieves}"
+GAME="$(cd "$GAME" && pwd)"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 NAME="$(basename "$GAME")"
 cd "$ROOT"
