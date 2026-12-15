@@ -716,7 +716,12 @@ RunService.RenderStepped:Connect(function()
 	local hue = (os.clock() * 0.25) % 1
 	for _, model in CollectionService:GetTagged("RainbowFish") do
 		if model:IsA("Model") and model.PrimaryPart then
-			model.PrimaryPart.Color = Color3.fromHSV(hue, 0.8, 1)
+			local color = Color3.fromHSV(hue, 0.8, 1)
+			for _, p in model:GetChildren() do
+				if p:IsA("BasePart") and (p.Name == "Body" or p.Name == "Skin") then
+					p.Color = color
+				end
+			end
 		end
 	end
 end)

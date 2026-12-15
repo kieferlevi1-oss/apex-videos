@@ -116,7 +116,7 @@ local function renderTank(plot: Plot, index: number)
 		return
 	end
 	local def = Config.FishById[item.Id]
-	local scale = math.min(1, 7.5 / (3 * def.Size))
+	local scale = math.min(1, 6.6 / (3 * def.Size))
 	local model = FishModel.Build(item.Id, item.M, scale)
 	model:PivotTo(pad.CFrame * CFrame.new(0, 4, 0) * CFrame.Angles(0, math.rad(90 * plot.Info.Side), 0))
 	model:SetAttribute("Bob", true)

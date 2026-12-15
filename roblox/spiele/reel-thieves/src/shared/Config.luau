@@ -9,7 +9,7 @@ local Config = {}
 
 Config.GameName = "Reel Thieves"
 Config.DataStoreName = "ReelThieves_v1"
-Config.Version = "1.3.0"
+Config.Version = "1.4.0"
 
 ------------------------------------------------------------------------
 -- Wirtschaft
@@ -174,8 +174,27 @@ Config.Fish = {
 	-- Celestial (extrem selten)
 	{ Id = "star_serpent", Name = "Star Serpent", Rarity = "Celestial", Value = 40000000, MinW = 1000, MaxW = 4000, Color = Color3.fromRGB(90,110,255), Accent = Color3.fromRGB(255,245,170), Size = 3.8, Zones = DEEP },
 	{ Id = "galaxy_emperor", Name = "Galaxy Emperor", Rarity = "Celestial", Value = 100000000, MinW = 3000, MaxW = 12000, Color = Color3.fromRGB(60,20,120), Accent = Color3.fromRGB(255,120,240), Size = 4, Zones = ABYSS },
-	{ Id = "tom_fisch", Name = "Tom Fisch", Rarity = "Celestial", Value = 250000000, MinW = 5000, MaxW = 20000, Color = Color3.fromRGB(255, 200, 60), Accent = Color3.fromRGB(60, 210, 255), Size = 4, Zones = ABYSS },
+	{ Id = "tom_fisch", Name = "Tom Fisch", Rarity = "Celestial", Value = 250000000, MinW = 5000, MaxW = 20000, Color = Color3.fromRGB(227, 11, 92), Accent = Color3.fromRGB(120, 235, 80), Size = 4, Zones = ABYSS },
 } :: { FishDef }
+
+-- Körperform je Fisch (siehe FishShapes). Nicht genannte Fische sind "Classic".
+Config.FishShapes = {
+	sockfish = "Long", pebble_goby = "Round", leaf_loach = "Long", cookie_chub = "Round",
+	button_blenny = "Tall", noodle_smelt = "Serpent", potato_plaice = "Ray",
+	disco_guppy = "Tall", melon_mullet = "Round", bandit_barbel = "Long", cloud_cod = "Whale",
+	pickle_perch = "Long", paper_pike = "Long", traffic_tetra = "Tall", grumpy_carp = "Round",
+	toaster_trout = "Pixel", jelly_pike = "Long", neon_eel = "Serpent", pixel_piranha = "Pixel", ghost_grouper = "Round",
+	popcorn_pollock = "Puffer", zebra_zander = "Tall", coral_clownfish = "Tall", ninja_needlefish = "Sword", midnight_mackerel = "Shark",
+	frost_fang = "Shark", wizard_wrasse = "Tall", cactus_puffer = "Puffer", robo_ray = "Ray", samurai_salmon = "Sword",
+	toxic_tilapia = "Puffer", ruby_rockfish = "Angler", astro_angler = "Angler", vampire_viperfish = "Serpent",
+	golden_gulper = "Angler", thunder_tuna = "Shark", moon_ray = "Ray", sunset_sailfish = "Sword", phantom_marlin = "Sword",
+	magma_manta = "Ray", pharaoh_puffer = "Puffer", storm_sturgeon = "Long", phoenix_flounder = "Dragon", diamond_dorado = "Tall",
+	kraken_jr = "Kraken", crystal_leviathan = "Serpent", aurora_dragonfish = "Dragon", clockwork_colossus = "Pixel",
+	dragon_arowana = "Dragon", titan_turbot = "Whale",
+	void_whale = "Whale", shark_king = "Shark", time_eater = "Angler", glitch_goliath = "Pixel",
+	shadow_megalodon = "Shark", quantum_coelacanth = "Long",
+	star_serpent = "Dragon", galaxy_emperor = "Whale", tom_fisch = "Berry",
+} :: { [string]: string }
 
 export type Mutation = { Id: string, Mult: number, Chance: number, Color: Color3?, Material: Enum.Material? }
 
