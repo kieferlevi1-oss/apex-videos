@@ -5,8 +5,8 @@ Dauer beim ersten Mal: ca. 15 Minuten. Danach kann Claude Updates selbst hochlad
 
 ## Teil A – Einmalig veröffentlichen (nur du kannst das)
 
-1. **Datei öffnen:** `reel-thieves.rbxlx` (liegt auf deinem Desktop im Ordner `roblox/` und im Repo unter
-   `roblox/spiele/reel-thieves/build/`) per Doppelklick in Roblox Studio öffnen.
+1. **Datei öffnen:** `reel-thieves.rbxlx` herunterladen (Anhang im Claude-Projekt oder im Repo unter
+   `roblox/spiele/reel-thieves/build/`) und per Doppelklick in Roblox Studio öffnen.
 2. **Kurz testen:** Oben auf **▶ Play** klicken. Die Welt wird beim Start gebaut (im Editor ist sie leer, das ist
    normal). Angel unten in der Leiste auswählen (Taste 1), auf einen Steg laufen, Maustaste halten und loslassen.
    Mit **■ Stop** beenden.
