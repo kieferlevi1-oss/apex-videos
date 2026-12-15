@@ -92,20 +92,29 @@ function Progress.Upgrades(panel: Ui.Panel, call: Call, notify: Notify): (any) -
 	local rows: { [string]: Row } = {}
 	local scroll = list(panel)
 	local header = Ui.label({ Text = "", TextColor3 = C.Sub, Size = UDim2.new(1, -8, 0, 28), LayoutOrder = 0, Parent = scroll })
+	local eliteHeader = Ui.label({ Text = "", TextColor3 = C.Gold, Size = UDim2.new(1, -8, 0, 28), LayoutOrder = 100, Parent = scroll })
 
 	return function(state: any)
 		local total = FishLogic.TotalUpgrades(state.Upgrades)
 		local look, nextLook = FishLogic.BaseLook(total)
 		header.Text = "Base look: " .. look.Name .. (if nextLook then string.format("  •  %s at %d/%d upgrades", nextLook.Name, total, nextLook.At) else "  •  MAX")
+		eliteHeader.Text = string.format("💎 ELITE  •  your playtime: %.1fh", math.floor(state.PlaySeconds / 360) / 10)
 		for i, upgrade in Config.Upgrades do
+			local elite = upgrade.Hours ~= nil
 			local row = rows[upgrade.Id]
 			if not row then
-				row = makeRow(scroll, i, function()
+				row = makeRow(scroll, if elite then 100 + i else i, function()
 					local ok, msg = call("BuyUpgrade", upgrade.Id)
 					notify(msg, if ok then C.Gold else C.Red)
 				end)
 				row.Info.Text = upgrade.Text
-				row.Bar.BackgroundColor3 = C.Blue
+				row.Bar.BackgroundColor3 = if elite then C.Gold else C.Blue
+				if elite then
+					local stroke = row.Frame:FindFirstChildOfClass("UIStroke")
+					if stroke then
+						stroke.Color = C.Gold
+					end
+				end
 				rows[upgrade.Id] = row
 			end
 			local level = FishLogic.UpgradeLevel(state.Upgrades, upgrade.Id)
@@ -116,8 +125,10 @@ function Progress.Upgrades(panel: Ui.Panel, call: Call, notify: Notify): (any) -
 				row.Button.BackgroundColor3 = C.Grey
 			else
 				local cost = FishLogic.UpgradeCost(upgrade, level)
-				row.Button.Text = Format.Cash(cost)
-				row.Button.BackgroundColor3 = if state.Cash >= cost then C.Green else C.Grey
+				local hours = FishLogic.UpgradeHours(upgrade, level)
+				local enoughTime = state.PlaySeconds >= hours * 3600
+				row.Button.Text = if enoughTime then Format.Cash(cost) else string.format("🔒 %s\nneeds %dh", Format.Cash(cost), hours)
+				row.Button.BackgroundColor3 = if enoughTime and state.Cash >= cost then C.Green else C.Grey
 			end
 		end
 	end

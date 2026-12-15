@@ -1,6 +1,7 @@
 --!strict
 -- Auszeichnungen abholen und Basis-Verbesserungen kaufen. Der Server prüft alles selbst.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -41,6 +42,10 @@ local function buyUpgrade(player: Player, upgradeId: any): (boolean, string)
 	if level >= upgrade.Max then
 		return false, "Already at max level"
 	end
+	local hours = FishLogic.UpgradeHours(upgrade, level)
+	if profile.PlaySeconds < hours * 3600 then
+		return false, string.format("Needs %dh of playtime (you have %.1fh)", hours, math.floor(profile.PlaySeconds / 360) / 10)
+	end
 	local cost = FishLogic.UpgradeCost(upgrade, level)
 	if profile.Cash < cost then
 		return false, "You need " .. Format.Cash(cost)
@@ -55,6 +60,19 @@ end
 function ProgressService.Init()
 	Remotes.ClaimAward.OnServerInvoke = claimAward
 	Remotes.BuyUpgrade.OnServerInvoke = buyUpgrade
+	-- Spielzeit mitzählen (für die Elite-Upgrades)
+	task.spawn(function()
+		while true do
+			local dt = task.wait(10)
+			for _, player in Players:GetPlayers() do
+				local profile = Data.Get(player)
+				if profile then
+					profile.PlaySeconds += dt
+					State.MarkDirty(player)
+				end
+			end
+		end
+	end)
 end
 
 return ProgressService

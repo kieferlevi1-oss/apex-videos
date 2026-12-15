@@ -9,7 +9,7 @@ local Config = {}
 
 Config.GameName = "Reel Thieves"
 Config.DataStoreName = "ReelThieves_v1"
-Config.Version = "1.2.0"
+Config.Version = "1.3.0"
 
 ------------------------------------------------------------------------
 -- Wirtschaft
@@ -290,7 +290,8 @@ Config.Awards = {
 ------------------------------------------------------------------------
 -- Basis-Ausbau (bleibt beim Rebirth erhalten). Preis = Cost * Growth ^ Stufe
 ------------------------------------------------------------------------
-export type Upgrade = { Id: string, Icon: string, Name: string, Text: string, Max: number, Cost: number, Growth: number, Step: number }
+-- Hours/HoursStep (nur Elite): nötige Spielzeit in Stunden für Stufe 1 und jede weitere Stufe
+export type Upgrade = { Id: string, Icon: string, Name: string, Text: string, Max: number, Cost: number, Growth: number, Step: number, Hours: number?, HoursStep: number? }
 
 Config.Upgrades = {
 	{ Id = "Filter", Icon = "💧", Name = "Water Filter", Text = "+10% fish income per level", Max = 8, Cost = 2000, Growth = 3.5, Step = 0.1 },
@@ -298,6 +299,12 @@ Config.Upgrades = {
 	{ Id = "Lock", Icon = "🔒", Name = "Strong Lock", Text = "+10s base lock per level", Max = 6, Cost = 3000, Growth = 3, Step = 10 },
 	{ Id = "Sticky", Icon = "🍯", Name = "Sticky Floor", Text = "Thieves run slower with your fish", Max = 5, Cost = 4000, Growth = 4, Step = 0.5 },
 	{ Id = "Night", Icon = "🌙", Name = "Night Pump", Text = "+10% offline earnings per level", Max = 5, Cost = 4000, Growth = 4, Step = 0.1 },
+	-- Elite: extrem teuer und erst nach vielen Stunden Spielzeit kaufbar
+	{ Id = "Reef", Icon = "🐚", Name = "Golden Reef", Text = "+25% fish income per level", Max = 5, Cost = 5e9, Growth = 6, Step = 0.25, Hours = 10, HoursStep = 10 },
+	{ Id = "Fountain", Icon = "⛲", Name = "Lucky Fountain", Text = "+20% luck per level", Max = 5, Cost = 1e10, Growth = 6, Step = 0.2, Hours = 15, HoursStep = 10 },
+	{ Id = "Current", Icon = "🌊", Name = "Rapid Current", Text = "Fish bite 10% faster per level", Max = 5, Cost = 1e10, Growth = 6, Step = 0.1, Hours = 20, HoursStep = 10 },
+	{ Id = "Lab", Icon = "🧬", Name = "Mutation Lab", Text = "+25% mutation chance per level", Max = 4, Cost = 2.5e10, Growth = 8, Step = 0.25, Hours = 30, HoursStep = 15 },
+	{ Id = "Core", Icon = "🌌", Name = "Celestial Core", Text = "Doubles all fish income", Max = 1, Cost = 1e14, Growth = 1, Step = 1, Hours = 100, HoursStep = 0 },
 } :: { Upgrade }
 
 -- Aussehen der Basis nach gekauften Stufen insgesamt
@@ -309,6 +316,7 @@ Config.BaseLooks = {
 	{ At = 12, Name = "Marble", Material = Enum.Material.Marble, Floor = Color3.fromRGB(240, 238, 230), Trim = Color3.fromRGB(90, 190, 255) },
 	{ At = 20, Name = "Gold", Material = Enum.Material.Foil, Floor = Color3.fromRGB(235, 185, 70), Trim = Color3.fromRGB(255, 225, 110) },
 	{ At = 29, Name = "Galaxy", Material = Enum.Material.Glacier, Floor = Color3.fromRGB(75, 45, 140), Trim = Color3.fromRGB(255, 120, 240) },
+	{ At = 49, Name = "Celestial", Material = Enum.Material.Foil, Floor = Color3.fromRGB(30, 110, 130), Trim = Color3.fromRGB(255, 245, 150) },
 } :: { Look }
 
 Config.Friends = {

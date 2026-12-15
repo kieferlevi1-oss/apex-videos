@@ -92,6 +92,7 @@ local function cast(player: Player, power: any): any
 		Luck = luck,
 		EventMutation = if event then event.Mutation else nil,
 		EventMutationChance = if event then event.MutationChance else nil,
+		MutationMult = 1 + FishLogic.UpgradeBonus(profile.Upgrades, "Lab"),
 		ForcedOdds = if usedBait then Config.MysteryBaitOdds else nil,
 	}, rand)
 	if usedBait then
@@ -101,7 +102,8 @@ local function cast(player: Player, power: any): any
 
 	-- Gut geworfen = schneller Biss
 	local base = Config.Fishing.MinBite + (Config.Fishing.MaxBite - Config.Fishing.MinBite) * rng:NextNumber()
-	local biteDelay = base / rod.Speed * (1.15 - 0.3 * p)
+	local speed = rod.Speed * (1 + FishLogic.UpgradeBonus(profile.Upgrades, "Current"))
+	local biteDelay = base / speed * (1.15 - 0.3 * p)
 
 	local token = HttpService:GenerateGUID(false)
 	pending[player] = {

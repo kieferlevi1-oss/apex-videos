@@ -35,6 +35,7 @@ export type Profile = {
 	TutorialDone: boolean,
 	NextUid: number,
 	Steals: number,
+	PlaySeconds: number, -- gesamte Spielzeit über alle Sitzungen
 	FishCount: { [string]: number }, -- Fänge pro Fischart
 	FishBest: { [string]: number }, -- schwerster Fang pro Fischart
 	Awards: { [string]: boolean }, -- abgeholte Auszeichnungen
@@ -82,6 +83,7 @@ local function newProfile(): Profile
 		TutorialDone = false,
 		NextUid = 1,
 		Steals = 0,
+		PlaySeconds = 0,
 		FishCount = {},
 		FishBest = {},
 		Awards = {},
@@ -124,6 +126,7 @@ local NUMBER_FIELDS = {
 	"LastSeen",
 	"NextUid",
 	"Steals",
+	"PlaySeconds",
 }
 
 local function reconcile(saved: any): Profile

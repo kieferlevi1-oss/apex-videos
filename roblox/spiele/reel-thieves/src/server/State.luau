@@ -69,6 +69,8 @@ function State.CashMult(player: Player, profile: Data.Profile): number
 	local mult = 1 + Config.Rebirth.CashBonus * profile.Rebirths
 	mult *= 1 + Config.IndexBonusPerFish * State.IndexCount(profile)
 	mult *= 1 + FishLogic.UpgradeBonus(profile.Upgrades, "Filter")
+	mult *= 1 + FishLogic.UpgradeBonus(profile.Upgrades, "Reef")
+	mult *= 1 + FishLogic.UpgradeBonus(profile.Upgrades, "Core")
 	if rt then
 		if rt.Passes.DoubleCash then
 			mult *= 2
@@ -98,7 +100,7 @@ end
 function State.Luck(player: Player, profile: Data.Profile): number
 	local rt = runtimes[player]
 	local rod = Config.RodById[profile.Rod] or Config.RodById.twig
-	local luck = rod.Luck
+	local luck = rod.Luck * (1 + FishLogic.UpgradeBonus(profile.Upgrades, "Fountain"))
 	if rt then
 		if rt.Passes.VIP then
 			luck *= Config.Luck.VIP
@@ -218,6 +220,7 @@ function State.Snapshot(player: Player): any
 		TutorialDone = profile.TutorialDone,
 		TotalEarned = profile.TotalEarned,
 		Steals = profile.Steals,
+		PlaySeconds = profile.PlaySeconds,
 		FishCount = profile.FishCount,
 		FishBest = profile.FishBest,
 		Awards = profile.Awards,

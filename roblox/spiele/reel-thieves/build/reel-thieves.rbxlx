@@ -39,7 +39,7 @@ local Config = {}
 
 Config.GameName = "Reel Thieves"
 Config.DataStoreName = "ReelThieves_v1"
-Config.Version = "1.2.0"
+Config.Version = "1.3.0"
 
 ------------------------------------------------------------------------
 -- Wirtschaft
@@ -320,7 +320,8 @@ Config.Awards = {
 ------------------------------------------------------------------------
 -- Basis-Ausbau (bleibt beim Rebirth erhalten). Preis = Cost * Growth ^ Stufe
 ------------------------------------------------------------------------
-export type Upgrade = { Id: string, Icon: string, Name: string, Text: string, Max: number, Cost: number, Growth: number, Step: number }
+-- Hours/HoursStep (nur Elite): nötige Spielzeit in Stunden für Stufe 1 und jede weitere Stufe
+export type Upgrade = { Id: string, Icon: string, Name: string, Text: string, Max: number, Cost: number, Growth: number, Step: number, Hours: number?, HoursStep: number? }
 
 Config.Upgrades = {
 	{ Id = "Filter", Icon = "💧", Name = "Water Filter", Text = "+10% fish income per level", Max = 8, Cost = 2000, Growth = 3.5, Step = 0.1 },
@@ -328,6 +329,12 @@ Config.Upgrades = {
 	{ Id = "Lock", Icon = "🔒", Name = "Strong Lock", Text = "+10s base lock per level", Max = 6, Cost = 3000, Growth = 3, Step = 10 },
 	{ Id = "Sticky", Icon = "🍯", Name = "Sticky Floor", Text = "Thieves run slower with your fish", Max = 5, Cost = 4000, Growth = 4, Step = 0.5 },
 	{ Id = "Night", Icon = "🌙", Name = "Night Pump", Text = "+10% offline earnings per level", Max = 5, Cost = 4000, Growth = 4, Step = 0.1 },
+	-- Elite: extrem teuer und erst nach vielen Stunden Spielzeit kaufbar
+	{ Id = "Reef", Icon = "🐚", Name = "Golden Reef", Text = "+25% fish income per level", Max = 5, Cost = 5e9, Growth = 6, Step = 0.25, Hours = 10, HoursStep = 10 },
+	{ Id = "Fountain", Icon = "⛲", Name = "Lucky Fountain", Text = "+20% luck per level", Max = 5, Cost = 1e10, Growth = 6, Step = 0.2, Hours = 15, HoursStep = 10 },
+	{ Id = "Current", Icon = "🌊", Name = "Rapid Current", Text = "Fish bite 10% faster per level", Max = 5, Cost = 1e10, Growth = 6, Step = 0.1, Hours = 20, HoursStep = 10 },
+	{ Id = "Lab", Icon = "🧬", Name = "Mutation Lab", Text = "+25% mutation chance per level", Max = 4, Cost = 2.5e10, Growth = 8, Step = 0.25, Hours = 30, HoursStep = 15 },
+	{ Id = "Core", Icon = "🌌", Name = "Celestial Core", Text = "Doubles all fish income", Max = 1, Cost = 1e14, Growth = 1, Step = 1, Hours = 100, HoursStep = 0 },
 } :: { Upgrade }
 
 -- Aussehen der Basis nach gekauften Stufen insgesamt
@@ -339,6 +346,7 @@ Config.BaseLooks = {
 	{ At = 12, Name = "Marble", Material = Enum.Material.Marble, Floor = Color3.fromRGB(240, 238, 230), Trim = Color3.fromRGB(90, 190, 255) },
 	{ At = 20, Name = "Gold", Material = Enum.Material.Foil, Floor = Color3.fromRGB(235, 185, 70), Trim = Color3.fromRGB(255, 225, 110) },
 	{ At = 29, Name = "Galaxy", Material = Enum.Material.Glacier, Floor = Color3.fromRGB(75, 45, 140), Trim = Color3.fromRGB(255, 120, 240) },
+	{ At = 49, Name = "Celestial", Material = Enum.Material.Foil, Floor = Color3.fromRGB(30, 110, 130), Trim = Color3.fromRGB(255, 245, 150) },
 } :: { Look }
 
 Config.Friends = {
@@ -466,6 +474,7 @@ export type RollContext = {
 	Luck: number,
 	EventMutation: string?,
 	EventMutationChance: number?,
+	MutationMult: number?, -- Mutation Lab
 	ForcedOdds: { { Rarity: string, Chance: number } }?,
 }
 
@@ -582,7 +591,7 @@ function FishLogic.Roll(ctx: RollContext, rng: Rng): (string, number, string)
 	else
 		for i = #Config.Mutations, 1, -1 do
 			local m = Config.Mutations[i]
-			local chance = m.Chance
+			local chance = m.Chance * (ctx.MutationMult or 1)
 			if ctx.EventMutation == m.Id then
 				chance = 0 -- schon oben gewürfelt
 			end
@@ -614,6 +623,11 @@ end
 
 function FishLogic.UpgradeCost(upgrade: Config.Upgrade, level: number): number
 	return math.floor(upgrade.Cost * (upgrade.Growth ^ level) + 0.5)
+end
+
+-- Nötige Spielzeit in Stunden, um von dieser Stufe auf die nächste zu kommen (0 = keine)
+function FishLogic.UpgradeHours(upgrade: Config.Upgrade, level: number): number
+	return (upgrade.Hours or 0) + (upgrade.HoursStep or 0) * level
 end
 
 -- Wirkung einer Verbesserung, z. B. Filter Stufe 3 = 0.3
@@ -1627,6 +1641,7 @@ export type Profile = {
 	TutorialDone: boolean,
 	NextUid: number,
 	Steals: number,
+	PlaySeconds: number, -- gesamte Spielzeit über alle Sitzungen
 	FishCount: { [string]: number }, -- Fänge pro Fischart
 	FishBest: { [string]: number }, -- schwerster Fang pro Fischart
 	Awards: { [string]: boolean }, -- abgeholte Auszeichnungen
@@ -1674,6 +1689,7 @@ local function newProfile(): Profile
 		TutorialDone = false,
 		NextUid = 1,
 		Steals = 0,
+		PlaySeconds = 0,
 		FishCount = {},
 		FishBest = {},
 		Awards = {},
@@ -1716,6 +1732,7 @@ local NUMBER_FIELDS = {
 	"LastSeen",
 	"NextUid",
 	"Steals",
+	"PlaySeconds",
 }
 
 local function reconcile(saved: any): Profile
@@ -2055,6 +2072,7 @@ local function cast(player: Player, power: any): any
 		Luck = luck,
 		EventMutation = if event then event.Mutation else nil,
 		EventMutationChance = if event then event.MutationChance else nil,
+		MutationMult = 1 + FishLogic.UpgradeBonus(profile.Upgrades, "Lab"),
 		ForcedOdds = if usedBait then Config.MysteryBaitOdds else nil,
 	}, rand)
 	if usedBait then
@@ -2064,7 +2082,8 @@ local function cast(player: Player, power: any): any
 
 	-- Gut geworfen = schneller Biss
 	local base = Config.Fishing.MinBite + (Config.Fishing.MaxBite - Config.Fishing.MinBite) * rng:NextNumber()
-	local biteDelay = base / rod.Speed * (1.15 - 0.3 * p)
+	local speed = rod.Speed * (1 + FishLogic.UpgradeBonus(profile.Upgrades, "Current"))
+	local biteDelay = base / speed * (1.15 - 0.3 * p)
 
 	local token = HttpService:GenerateGUID(false)
 	pending[player] = {
@@ -3113,6 +3132,7 @@ return MonetizationService
           <string name="Source"><![CDATA[--!strict
 -- Auszeichnungen abholen und Basis-Verbesserungen kaufen. Der Server prüft alles selbst.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -3153,6 +3173,10 @@ local function buyUpgrade(player: Player, upgradeId: any): (boolean, string)
 	if level >= upgrade.Max then
 		return false, "Already at max level"
 	end
+	local hours = FishLogic.UpgradeHours(upgrade, level)
+	if profile.PlaySeconds < hours * 3600 then
+		return false, string.format("Needs %dh of playtime (you have %.1fh)", hours, math.floor(profile.PlaySeconds / 360) / 10)
+	end
 	local cost = FishLogic.UpgradeCost(upgrade, level)
 	if profile.Cash < cost then
 		return false, "You need " .. Format.Cash(cost)
@@ -3167,6 +3191,19 @@ end
 function ProgressService.Init()
 	Remotes.ClaimAward.OnServerInvoke = claimAward
 	Remotes.BuyUpgrade.OnServerInvoke = buyUpgrade
+	-- Spielzeit mitzählen (für die Elite-Upgrades)
+	task.spawn(function()
+		while true do
+			local dt = task.wait(10)
+			for _, player in Players:GetPlayers() do
+				local profile = Data.Get(player)
+				if profile then
+					profile.PlaySeconds += dt
+					State.MarkDirty(player)
+				end
+			end
+		end
+	end)
 end
 
 return ProgressService
@@ -3795,6 +3832,8 @@ function State.CashMult(player: Player, profile: Data.Profile): number
 	local mult = 1 + Config.Rebirth.CashBonus * profile.Rebirths
 	mult *= 1 + Config.IndexBonusPerFish * State.IndexCount(profile)
 	mult *= 1 + FishLogic.UpgradeBonus(profile.Upgrades, "Filter")
+	mult *= 1 + FishLogic.UpgradeBonus(profile.Upgrades, "Reef")
+	mult *= 1 + FishLogic.UpgradeBonus(profile.Upgrades, "Core")
 	if rt then
 		if rt.Passes.DoubleCash then
 			mult *= 2
@@ -3824,7 +3863,7 @@ end
 function State.Luck(player: Player, profile: Data.Profile): number
 	local rt = runtimes[player]
 	local rod = Config.RodById[profile.Rod] or Config.RodById.twig
-	local luck = rod.Luck
+	local luck = rod.Luck * (1 + FishLogic.UpgradeBonus(profile.Upgrades, "Fountain"))
 	if rt then
 		if rt.Passes.VIP then
 			luck *= Config.Luck.VIP
@@ -3944,6 +3983,7 @@ function State.Snapshot(player: Player): any
 		TutorialDone = profile.TutorialDone,
 		TotalEarned = profile.TotalEarned,
 		Steals = profile.Steals,
+		PlaySeconds = profile.PlaySeconds,
 		FishCount = profile.FishCount,
 		FishBest = profile.FishBest,
 		Awards = profile.Awards,
@@ -5636,20 +5676,29 @@ function Progress.Upgrades(panel: Ui.Panel, call: Call, notify: Notify): (any) -
 	local rows: { [string]: Row } = {}
 	local scroll = list(panel)
 	local header = Ui.label({ Text = "", TextColor3 = C.Sub, Size = UDim2.new(1, -8, 0, 28), LayoutOrder = 0, Parent = scroll })
+	local eliteHeader = Ui.label({ Text = "", TextColor3 = C.Gold, Size = UDim2.new(1, -8, 0, 28), LayoutOrder = 100, Parent = scroll })
 
 	return function(state: any)
 		local total = FishLogic.TotalUpgrades(state.Upgrades)
 		local look, nextLook = FishLogic.BaseLook(total)
 		header.Text = "Base look: " .. look.Name .. (if nextLook then string.format("  •  %s at %d/%d upgrades", nextLook.Name, total, nextLook.At) else "  •  MAX")
+		eliteHeader.Text = string.format("💎 ELITE  •  your playtime: %.1fh", math.floor(state.PlaySeconds / 360) / 10)
 		for i, upgrade in Config.Upgrades do
+			local elite = upgrade.Hours ~= nil
 			local row = rows[upgrade.Id]
 			if not row then
-				row = makeRow(scroll, i, function()
+				row = makeRow(scroll, if elite then 100 + i else i, function()
 					local ok, msg = call("BuyUpgrade", upgrade.Id)
 					notify(msg, if ok then C.Gold else C.Red)
 				end)
 				row.Info.Text = upgrade.Text
-				row.Bar.BackgroundColor3 = C.Blue
+				row.Bar.BackgroundColor3 = if elite then C.Gold else C.Blue
+				if elite then
+					local stroke = row.Frame:FindFirstChildOfClass("UIStroke")
+					if stroke then
+						stroke.Color = C.Gold
+					end
+				end
 				rows[upgrade.Id] = row
 			end
 			local level = FishLogic.UpgradeLevel(state.Upgrades, upgrade.Id)
@@ -5660,8 +5709,10 @@ function Progress.Upgrades(panel: Ui.Panel, call: Call, notify: Notify): (any) -
 				row.Button.BackgroundColor3 = C.Grey
 			else
 				local cost = FishLogic.UpgradeCost(upgrade, level)
-				row.Button.Text = Format.Cash(cost)
-				row.Button.BackgroundColor3 = if state.Cash >= cost then C.Green else C.Grey
+				local hours = FishLogic.UpgradeHours(upgrade, level)
+				local enoughTime = state.PlaySeconds >= hours * 3600
+				row.Button.Text = if enoughTime then Format.Cash(cost) else string.format("🔒 %s\nneeds %dh", Format.Cash(cost), hours)
+				row.Button.BackgroundColor3 = if enoughTime and state.Cash >= cost then C.Green else C.Grey
 			end
 		end
 	end

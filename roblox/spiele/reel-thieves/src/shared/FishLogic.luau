@@ -18,6 +18,7 @@ export type RollContext = {
 	Luck: number,
 	EventMutation: string?,
 	EventMutationChance: number?,
+	MutationMult: number?, -- Mutation Lab
 	ForcedOdds: { { Rarity: string, Chance: number } }?,
 }
 
@@ -134,7 +135,7 @@ function FishLogic.Roll(ctx: RollContext, rng: Rng): (string, number, string)
 	else
 		for i = #Config.Mutations, 1, -1 do
 			local m = Config.Mutations[i]
-			local chance = m.Chance
+			local chance = m.Chance * (ctx.MutationMult or 1)
 			if ctx.EventMutation == m.Id then
 				chance = 0 -- schon oben gewürfelt
 			end
@@ -166,6 +167,11 @@ end
 
 function FishLogic.UpgradeCost(upgrade: Config.Upgrade, level: number): number
 	return math.floor(upgrade.Cost * (upgrade.Growth ^ level) + 0.5)
+end
+
+-- Nötige Spielzeit in Stunden, um von dieser Stufe auf die nächste zu kommen (0 = keine)
+function FishLogic.UpgradeHours(upgrade: Config.Upgrade, level: number): number
+	return (upgrade.Hours or 0) + (upgrade.HoursStep or 0) * level
 end
 
 -- Wirkung einer Verbesserung, z. B. Filter Stufe 3 = 0.3
