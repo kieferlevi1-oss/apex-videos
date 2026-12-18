@@ -9,6 +9,7 @@ local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
 
 local MapBuilder = {}
 
@@ -407,6 +408,153 @@ local function stand(name: string, title: string, position: Vector3, color: Colo
 	prompt.Parent = base
 end
 
+------------------------------------------------------------------------
+-- Winter-Look (nur während Config.Season): Schnee, Weihnachtsbaum, Geschenke,
+-- Lichterketten, Schneemänner und Santa's Workshop. Schneefall macht der Client.
+------------------------------------------------------------------------
+local XMAS_COLORS = {
+	Color3.fromRGB(230, 40, 55),
+	Color3.fromRGB(40, 190, 90),
+	Color3.fromRGB(255, 210, 60),
+	Color3.fromRGB(80, 170, 255),
+}
+
+local function giftBox(position: Vector3, size: number, color: Color3, ribbon: Color3, turn: number)
+	local cf = CFrame.new(position + Vector3.new(0, size / 2, 0)) * CFrame.Angles(0, turn, 0)
+	part({ Name = "Gift", Size = Vector3.one * size, CFrame = cf, Color = color, Material = Enum.Material.SmoothPlastic })
+	part({ Name = "Ribbon", Size = Vector3.new(size + 0.1, size + 0.1, size * 0.18), CFrame = cf, Color = ribbon, Material = Enum.Material.Fabric, CanCollide = false })
+	part({ Name = "Ribbon", Size = Vector3.new(size * 0.18, size + 0.1, size + 0.1), CFrame = cf, Color = ribbon, Material = Enum.Material.Fabric, CanCollide = false })
+	part({ Name = "Bow", Shape = Enum.PartType.Ball, Size = Vector3.one * size * 0.35, CFrame = cf * CFrame.new(0, size / 2 + 0.1, 0), Color = ribbon, Material = Enum.Material.Fabric, CanCollide = false })
+end
+
+local function xmasTree(position: Vector3, scale: number)
+	local rng = Random.new(1225)
+	part({ Name = "XmasTrunk", Size = Vector3.new(2.4, 6, 2.4) * scale, CFrame = CFrame.new(position + Vector3.new(0, 3 * scale, 0)), Color = Color3.fromRGB(95, 60, 40), Material = Enum.Material.Wood })
+	local layers = { 20, 16.5, 13, 9.5, 6 }
+	for i, width in layers do
+		local y = (4 + i * 4.2) * scale
+		part({
+			Name = "XmasNeedles",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(4.6, width, width) * scale,
+			CFrame = CFrame.new(position + Vector3.new(0, y, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(30, 105 + i * 7, 60),
+			Material = Enum.Material.LeafyGrass,
+			CanCollide = false,
+		})
+		-- Kugeln rund um die Schicht
+		local count = math.floor(width * 0.9)
+		for k = 1, count do
+			local a = (k / count) * math.pi * 2 + i
+			local r = width / 2 * scale
+			part({
+				Name = "Ornament",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * 1.1 * scale,
+				CFrame = CFrame.new(position + Vector3.new(math.cos(a) * r, y - 1.6 * scale, math.sin(a) * r)),
+				Color = XMAS_COLORS[rng:NextInteger(1, #XMAS_COLORS)],
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CastShadow = false,
+			})
+		end
+	end
+	local star = part({
+		Name = "XmasStar",
+		Size = Vector3.new(0.6, 3.2, 3.2) * scale,
+		CFrame = CFrame.new(position + Vector3.new(0, (4 + #layers * 4.2 + 3.5) * scale, 0)) * CFrame.Angles(math.rad(45), 0, 0),
+		Color = Color3.fromRGB(255, 225, 80),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 220, 120)
+	light.Range = 30
+	light.Brightness = 2
+	light.Parent = star
+	-- Geschenke unter dem Baum
+	for k = 1, 8 do
+		local a = k / 8 * math.pi * 2
+		local spot = position + Vector3.new(math.cos(a) * 9, 0.5, math.sin(a) * 9) * scale
+		giftBox(spot, rng:NextNumber(1.8, 3.2), XMAS_COLORS[(k % #XMAS_COLORS) + 1], Color3.fromRGB(250, 250, 250), a)
+	end
+end
+
+local function snowman(position: Vector3, turn: number)
+	local white = Color3.fromRGB(248, 250, 255)
+	for _, b in { { 0, 4.4 }, { 3.6, 3.2 }, { 6.3, 2.3 } } do
+		part({ Name = "Snowman", Shape = Enum.PartType.Ball, Size = Vector3.one * b[2], CFrame = CFrame.new(position + Vector3.new(0, b[1] + b[2] / 2 - 0.3, 0)), Color = white, Material = Enum.Material.Snow })
+	end
+	local head = CFrame.new(position + Vector3.new(0, 7.4, 0)) * CFrame.Angles(0, turn, 0)
+	part({ Name = "Carrot", Size = Vector3.new(0.35, 0.35, 1.4), CFrame = head * CFrame.new(0, 0, -1.4), Color = Color3.fromRGB(255, 130, 30), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+	part({ Name = "HatBrim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, 2.6, 2.6), CFrame = head * CFrame.new(0, 0.95, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(25, 25, 30), CanCollide = false })
+	part({ Name = "Hat", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, 1.7, 1.7), CFrame = head * CFrame.new(0, 1.8, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(25, 25, 30), CanCollide = false })
+	part({ Name = "Scarf", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 2.7, 2.7), CFrame = CFrame.new(position + Vector3.new(0, 5.25, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(220, 30, 45), Material = Enum.Material.Fabric, CanCollide = false })
+end
+
+local function winterize(plazaX: number)
+	-- Licht: kühler, etwas tiefere Sonne
+	Lighting.ClockTime = 15.6
+	Lighting.ColorShift_Top = Color3.fromRGB(10, 18, 35)
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmosphere then
+		atmosphere.Color = Color3.fromRGB(225, 235, 255)
+		atmosphere.Decay = Color3.fromRGB(150, 175, 215)
+		atmosphere.Density = 0.3
+	end
+	Workspace.Terrain.WaterColor = Color3.fromRGB(35, 105, 150)
+
+	-- Wiese wird Schnee, Blätter bekommen Raureif, Blumen verschwinden, Seerosen werden Eisschollen
+	for _, d in mapFolder:GetDescendants() do
+		if d:IsA("BasePart") then
+			if d.Material == Enum.Material.Grass then
+				d.Material = Enum.Material.Snow
+				d.Color = Color3.fromRGB(236, 241, 250)
+			elseif d.Name == "Leaves" or d.Name == "Needles" or d.Name == "Bush" then
+				d.Color = d.Color:Lerp(Color3.fromRGB(235, 245, 255), 0.35)
+			elseif d.Name == "Flower" or d.Name == "Stem" then
+				d:Destroy()
+			elseif d.Name == "LilyPad" then
+				d.Color = Color3.fromRGB(215, 238, 252)
+				d.Material = Enum.Material.Ice
+			end
+		end
+	end
+
+	-- Lichterketten an der Wasserkante beider Uferwege
+	for _, side in { -1, 1 } do
+		local k = 0
+		for x = -LAKE_X - 20, LAKE_X + 20, 7 do
+			k += 1
+			part({
+				Name = "XmasLight",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * 0.8,
+				CFrame = CFrame.new(x, 1.1, side * (LAKE_Z + 0.6)),
+				Color = XMAS_COLORS[(k % #XMAS_COLORS) + 1],
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			})
+		end
+	end
+
+	-- Weihnachtsbaum mitten auf dem Spawn-Platz (nur der Stamm ist fest)
+	xmasTree(Vector3.new(plazaX + 6, 0.5, 0), 1)
+	snowman(Vector3.new(plazaX + 30, 0.5, -10), math.rad(-90))
+	snowman(Vector3.new(plazaX + 30, 0.5, 10), math.rad(-90))
+	for _, x in { -120, 0, 120 } do
+		-- hinter den Basen (die reichen bis z = ±150)
+		snowman(Vector3.new(x, 0, 158), math.rad(180))
+		snowman(Vector3.new(x + 40, 0, -158), 0)
+	end
+	-- Geschenkestapel neben den Ständen
+	giftBox(Vector3.new(plazaX + 26, 0.5, -30), 2.5, XMAS_COLORS[1], XMAS_COLORS[3], 0.3)
+	giftBox(Vector3.new(plazaX + 26, 0.5, 30), 2.5, XMAS_COLORS[2], XMAS_COLORS[1], 0.6)
+	giftBox(Vector3.new(plazaX - 10, 0.5, 30), 2, XMAS_COLORS[4], XMAS_COLORS[3], 0.1)
+end
+
 function MapBuilder.Build(): MapInfo
 	for i = 1, Config.PlotCount do
 		pcall(function()
@@ -520,6 +668,10 @@ function MapBuilder.Build(): MapInfo
 		end
 	end
 	decorate(plazaX)
+	if FishLogic.SeasonActive(os.time()) then
+		winterize(plazaX)
+		stand("Workshop", "🎅 SANTA'S WORKSHOP", Vector3.new(plazaX - 22, 0.5, 24), Color3.fromRGB(230, 40, 55), "Winter", "Open")
+	end
 
 	return { Plots = plots, Leaderboards = boards }
 end

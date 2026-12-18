@@ -9,7 +9,26 @@ local Config = {}
 
 Config.GameName = "Reel Thieves"
 Config.DataStoreName = "ReelThieves_v1"
-Config.Version = "1.4.0"
+Config.Version = "1.5.0"
+
+------------------------------------------------------------------------
+-- Saison-Event (Weihnachten). Zeiten in Unix-Sekunden (UTC).
+-- Nach Ende verschwinden Schnee, Winter-Fische, Kalender und Winter-Angebote automatisch;
+-- gefangene Winter-Fische und Ruten bleiben (= begrenzt, wertvoll zum Klauen).
+------------------------------------------------------------------------
+Config.Season = {
+	Id = "Winter",
+	Name = "FROZEN HOLIDAYS",
+	Starts = 1797552000, -- 18.12.2026 00:00 UTC
+	Ends = 1799366400, -- 08.01.2027 00:00 UTC (letzter Tag: 7. Januar)
+	WinterShare = 0.3, -- Anteil Winter-Fische, wenn es in der gewürfelten Seltenheit einen gibt
+	-- Schneeflocken pro Fang nach Seltenheit (Common .. Celestial)
+	Snowflakes = { 1, 1, 2, 3, 5, 8, 15, 25 },
+	WinterFishBonus = 2, -- Winter-Fisch = doppelte Schneeflocken
+	FrozenBonus = 2, -- Frozen-Mutation = doppelte Schneeflocken
+	SnowflakePack = 500, -- Robux-Produkt
+	BlizzardMinutes = 10, -- Robux-Produkt "Blizzard Totem"
+}
 
 ------------------------------------------------------------------------
 -- Wirtschaft
@@ -90,6 +109,7 @@ export type FishDef = {
 	Accent: Color3,
 	Size: number,
 	Zones: { string },
+	Season: string?, -- nur während dieses Events fangbar (danach "limited")
 }
 
 local ALL = { "Shore", "Deep", "Abyss" }
@@ -175,7 +195,30 @@ Config.Fish = {
 	{ Id = "star_serpent", Name = "Star Serpent", Rarity = "Celestial", Value = 40000000, MinW = 1000, MaxW = 4000, Color = Color3.fromRGB(90,110,255), Accent = Color3.fromRGB(255,245,170), Size = 3.8, Zones = DEEP },
 	{ Id = "galaxy_emperor", Name = "Galaxy Emperor", Rarity = "Celestial", Value = 100000000, MinW = 3000, MaxW = 12000, Color = Color3.fromRGB(60,20,120), Accent = Color3.fromRGB(255,120,240), Size = 4, Zones = ABYSS },
 	{ Id = "tom_fisch", Name = "Tom Fisch", Rarity = "Celestial", Value = 250000000, MinW = 5000, MaxW = 20000, Color = Color3.fromRGB(227, 11, 92), Accent = Color3.fromRGB(120, 235, 80), Size = 4, Zones = ABYSS },
+	-- ❄️ Winter-Fische (nur während Config.Season fangbar)
+	{ Id = "candy_cane_carp", Name = "Candy Cane Carp", Rarity = "Common", Value = 25, MinW = 0.5, MaxW = 2.5, Color = Color3.fromRGB(245, 245, 250), Accent = Color3.fromRGB(225, 30, 45), Size = 1, Zones = ALL, Season = "Winter" },
+	{ Id = "snowball_sprat", Name = "Snowball Sprat", Rarity = "Common", Value = 20, MinW = 0.2, MaxW = 1.2, Color = Color3.fromRGB(235, 245, 255), Accent = Color3.fromRGB(160, 200, 240), Size = 0.8, Zones = ALL, Season = "Winter" },
+	{ Id = "gingerbread_goby", Name = "Gingerbread Goby", Rarity = "Uncommon", Value = 130, MinW = 0.8, MaxW = 3, Color = Color3.fromRGB(175, 105, 55), Accent = Color3.fromRGB(250, 250, 250), Size = 1.1, Zones = ALL, Season = "Winter" },
+	{ Id = "tinsel_tetra", Name = "Tinsel Tetra", Rarity = "Uncommon", Value = 150, MinW = 0.3, MaxW = 1.4, Color = Color3.fromRGB(255, 215, 70), Accent = Color3.fromRGB(40, 170, 80), Size = 0.9, Zones = ALL, Season = "Winter" },
+	{ Id = "ornament_puffer", Name = "Ornament Puffer", Rarity = "Rare", Value = 900, MinW = 1, MaxW = 5, Color = Color3.fromRGB(210, 25, 50), Accent = Color3.fromRGB(255, 215, 80), Size = 1.3, Zones = ALL, Season = "Winter" },
+	{ Id = "mistletoe_mackerel", Name = "Mistletoe Mackerel", Rarity = "Rare", Value = 1100, MinW = 2, MaxW = 8, Color = Color3.fromRGB(40, 140, 70), Accent = Color3.fromRGB(240, 40, 60), Size = 1.5, Zones = ALL, Season = "Winter" },
+	{ Id = "reindeer_ray", Name = "Reindeer Ray", Rarity = "Epic", Value = 7000, MinW = 6, MaxW = 18, Color = Color3.fromRGB(150, 95, 55), Accent = Color3.fromRGB(255, 50, 50), Size = 1.9, Zones = ALL, Season = "Winter" },
+	{ Id = "snowman_sunfish", Name = "Snowman Sunfish", Rarity = "Epic", Value = 8500, MinW = 5, MaxW = 16, Color = Color3.fromRGB(250, 252, 255), Accent = Color3.fromRGB(255, 130, 30), Size = 1.8, Zones = ALL, Season = "Winter" },
+	{ Id = "nutcracker_needlefish", Name = "Nutcracker Needlefish", Rarity = "Legendary", Value = 80000, MinW = 15, MaxW = 50, Color = Color3.fromRGB(200, 20, 40), Accent = Color3.fromRGB(255, 205, 60), Size = 2.4, Zones = DEEP, Season = "Winter" },
+	{ Id = "yule_dragonfish", Name = "Yule Dragonfish", Rarity = "Mythic", Value = 800000, MinW = 60, MaxW = 200, Color = Color3.fromRGB(30, 120, 70), Accent = Color3.fromRGB(255, 230, 120), Size = 3, Zones = DEEP, Season = "Winter" },
+	{ Id = "sleigh_shark", Name = "Sleigh Shark", Rarity = "Secret", Value = 15000000, MinW = 500, MaxW = 2500, Color = Color3.fromRGB(180, 20, 35), Accent = Color3.fromRGB(255, 255, 255), Size = 3.7, Zones = ABYSS, Season = "Winter" },
 } :: { FishDef }
+
+-- Anzahl normaler Fische (für "Book Complete") und Winter-Fische
+Config.RegularFishCount = 0
+Config.WinterFishCount = 0
+for _, f in Config.Fish do
+	if f.Season then
+		Config.WinterFishCount += 1
+	else
+		Config.RegularFishCount += 1
+	end
+end
 
 -- Körperform je Fisch (siehe FishShapes). Nicht genannte Fische sind "Classic".
 Config.FishShapes = {
@@ -194,6 +237,9 @@ Config.FishShapes = {
 	void_whale = "Whale", shark_king = "Shark", time_eater = "Angler", glitch_goliath = "Pixel",
 	shadow_megalodon = "Shark", quantum_coelacanth = "Long",
 	star_serpent = "Dragon", galaxy_emperor = "Whale", tom_fisch = "Berry",
+	candy_cane_carp = "Long", snowball_sprat = "Round", gingerbread_goby = "Tall", tinsel_tetra = "Tall",
+	ornament_puffer = "Puffer", mistletoe_mackerel = "Shark", reindeer_ray = "Ray", snowman_sunfish = "Round",
+	nutcracker_needlefish = "Sword", yule_dragonfish = "Dragon", sleigh_shark = "Shark",
 } :: { [string]: string }
 
 export type Mutation = { Id: string, Mult: number, Chance: number, Color: Color3?, Material: Enum.Material? }
@@ -203,6 +249,7 @@ Config.Mutations = {
 	{ Id = "Golden", Mult = 2, Chance = 0.06, Color = Color3.fromRGB(255, 205, 60), Material = Enum.Material.Foil },
 	{ Id = "Diamond", Mult = 3, Chance = 0.025, Color = Color3.fromRGB(190, 240, 255), Material = Enum.Material.Glass },
 	{ Id = "Tidal", Mult = 4, Chance = 0, Color = Color3.fromRGB(40, 220, 255), Material = Enum.Material.Neon },
+	{ Id = "Frozen", Mult = 3.5, Chance = 0, Color = Color3.fromRGB(200, 240, 255), Material = Enum.Material.Ice }, -- nur im Blizzard
 	{ Id = "Rainbow", Mult = 5, Chance = 0.006, Color = nil, Material = Enum.Material.Neon },
 } :: { Mutation }
 
@@ -217,7 +264,7 @@ export type Rod = {
 	Speed: number,
 	Control: number, -- Breite des Fangbalkens (0..1)
 	Color: Color3,
-	Source: string, -- "Shop", "Code", "Referral", "GamePass", "Award"
+	Source: string, -- "Shop", "Code", "Referral", "GamePass", "Award", "Snowflakes", "Calendar"
 }
 
 Config.Rods = {
@@ -232,30 +279,50 @@ Config.Rods = {
 	{ Id = "tiktok", Name = "TikTok Rod", Price = nil, Luck = 1.8, Speed = 1.5, Control = 0.31, Color = Color3.fromRGB(255, 40, 90), Source = "Code" },
 	{ Id = "friend", Name = "Friendship Rod", Price = nil, Luck = 2.2, Speed = 1.5, Control = 0.32, Color = Color3.fromRGB(255, 160, 210), Source = "Referral" },
 	{ Id = "mythic", Name = "Mythic Rod", Price = nil, Luck = 5, Speed = 2, Control = 0.35, Color = Color3.fromRGB(255, 60, 120), Source = "GamePass" },
+	{ Id = "candycane", Name = "Candy Cane Rod", Price = nil, Luck = 2.6, Speed = 1.6, Control = 0.32, Color = Color3.fromRGB(235, 40, 60), Source = "Snowflakes" },
+	{ Id = "frostbite", Name = "Frostbite Rod", Price = nil, Luck = 4.5, Speed = 1.9, Control = 0.34, Color = Color3.fromRGB(140, 220, 255), Source = "Calendar" },
 	{ Id = "collector", Name = "Collector Rod", Price = nil, Luck = 6, Speed = 2, Control = 0.36, Color = Color3.fromRGB(255, 245, 150), Source = "Award" },
 } :: { Rod }
 
 ------------------------------------------------------------------------
 -- Events (laufen automatisch)
 ------------------------------------------------------------------------
+export type GameEvent = {
+	Id: string,
+	Name: string,
+	Icon: string?,
+	Luck: number,
+	Mutation: string,
+	MutationChance: number,
+	Snowflakes: number?, -- Schneeflocken-Multiplikator
+	Season: string?, -- nur während dieses Saison-Events
+	Color: Color3,
+}
+
 Config.Events = {
 	Interval = 900, -- alle 15 Minuten
 	Duration = 300, -- 5 Minuten
 	List = {
 		{ Id = "LuckyTide", Name = "LUCKY TIDE", Luck = 2, Mutation = "Tidal", MutationChance = 0.05, Color = Color3.fromRGB(40, 220, 255) },
 		{ Id = "GoldenHour", Name = "GOLDEN HOUR", Luck = 1.25, Mutation = "Golden", MutationChance = 0.25, Color = Color3.fromRGB(255, 205, 60) },
-	},
+		-- Nur während Config.Season: mehr Glück, Frozen-Mutation, doppelte Schneeflocken
+		{ Id = "Blizzard", Name = "BLIZZARD", Icon = "❄️", Luck = 2, Mutation = "Frozen", MutationChance = 0.08, Snowflakes = 2, Season = "Winter", Color = Color3.fromRGB(190, 235, 255) },
+	} :: { GameEvent },
 }
 
 ------------------------------------------------------------------------
 -- Belohnungen
 ------------------------------------------------------------------------
--- Codes: Großschreibung egal. Reward-Felder: Cash, Rod, LuckMinutes, MysteryBait. Expires = os.time() oder nil.
+-- Codes: Großschreibung egal. Reward-Felder: Cash, Rod, LuckMinutes, MysteryBait, Snowflakes, FrostBait.
+-- Expires = Unix-Zeit oder nil.
 Config.Codes = {
 	TIKTOK = { Rod = "tiktok", Cash = 1000 },
 	RELEASE = { Cash = 2500, LuckMinutes = 15 },
 	REELTHIEVES = { MysteryBait = 1 },
-} :: { [string]: { Cash: number?, Rod: string?, LuckMinutes: number?, MysteryBait: number?, Expires: number? } }
+	-- Weihnachten (gelten bis Event-Ende)
+	XMAS = { Snowflakes = 150, MysteryBait = 1, LuckMinutes = 15, Expires = Config.Season.Ends },
+	FISHMAS = { Snowflakes = 100, FrostBait = 3, Expires = Config.Season.Ends },
+} :: { [string]: { Cash: number?, Rod: string?, LuckMinutes: number?, MysteryBait: number?, Snowflakes: number?, FrostBait: number?, Expires: number? } }
 
 -- Tägliche Belohnung, Tag 1 bis 7, danach wieder von vorn
 Config.DailyRewards = {
@@ -280,7 +347,7 @@ Config.PlaytimeRewards = {
 ------------------------------------------------------------------------
 -- Auszeichnungen. Stat siehe FishLogic.AwardProgress. Cash wächst mit den Rebirths.
 ------------------------------------------------------------------------
-export type Reward = { Cash: number?, Rod: string?, LuckMinutes: number?, MysteryBait: number? }
+export type Reward = { Cash: number?, Rod: string?, LuckMinutes: number?, MysteryBait: number?, Snowflakes: number?, FrostBait: number? }
 export type Award = { Id: string, Icon: string, Name: string, Text: string, Stat: string, Rarity: string?, Goal: number, Reward: Reward }
 
 Config.Awards = {
@@ -292,7 +359,7 @@ Config.Awards = {
 	{ Id = "book20", Icon = "📖", Name = "Fish Expert", Text = "Discover 20 species", Stat = "Species", Goal = 20, Reward = { Cash = 50000, MysteryBait = 1 } },
 	{ Id = "book30", Icon = "📖", Name = "Fish Professor", Text = "Discover 30 species", Stat = "Species", Goal = 30, Reward = { Rod = "collector" } },
 	{ Id = "book50", Icon = "📖", Name = "Fish Genius", Text = "Discover 50 species", Stat = "Species", Goal = 50, Reward = { Cash = 5000000, MysteryBait = 5 } },
-	{ Id = "bookAll", Icon = "👑", Name = "Book Complete", Text = "Discover every species", Stat = "Species", Goal = #Config.Fish, Reward = { Cash = 100000000, MysteryBait = 10 } },
+	{ Id = "bookAll", Icon = "👑", Name = "Book Complete", Text = "Discover every species", Stat = "Species", Goal = Config.RegularFishCount, Reward = { Cash = 100000000, MysteryBait = 10 } },
 	{ Id = "legendary1", Icon = "⭐", Name = "Living Legend", Text = "Catch a Legendary or better", Stat = "Rarity", Rarity = "Legendary", Goal = 1, Reward = { Cash = 10000, LuckMinutes = 15 } },
 	{ Id = "mythic1", Icon = "🔥", Name = "Myth Hunter", Text = "Catch a Mythic or better", Stat = "Rarity", Rarity = "Mythic", Goal = 1, Reward = { Cash = 100000, MysteryBait = 2 } },
 	{ Id = "secret1", Icon = "🤫", Name = "Secret Keeper", Text = "Catch a Secret or better", Stat = "Rarity", Rarity = "Secret", Goal = 1, Reward = { Cash = 1000000, MysteryBait = 5 } },
@@ -303,6 +370,8 @@ Config.Awards = {
 	{ Id = "earn1b", Icon = "💰", Name = "Billionaire", Text = "Earn $1B in total", Stat = "Earned", Goal = 1000000000, Reward = { Cash = 25000000, MysteryBait = 3 } },
 	{ Id = "rebirth1", Icon = "♻️", Name = "Fresh Start", Text = "Rebirth once", Stat = "Rebirths", Goal = 1, Reward = { Cash = 5000, LuckMinutes = 15 } },
 	{ Id = "rebirth5", Icon = "♻️", Name = "Reborn", Text = "Rebirth 5 times", Stat = "Rebirths", Goal = 5, Reward = { Cash = 100000, MysteryBait = 3 } },
+	{ Id = "winterAll", Icon = "❄️", Name = "Winter Collector", Text = "Discover every winter fish", Stat = "Winter", Goal = Config.WinterFishCount, Reward = { Cash = 1000000, Snowflakes = 500, MysteryBait = 5 } },
+	{ Id = "winter3", Icon = "☃️", Name = "Snow Spotter", Text = "Discover 3 winter fish", Stat = "Winter", Goal = 3, Reward = { Cash = 10000, Snowflakes = 100 } },
 	{ Id = "base10", Icon = "🏠", Name = "Home Improver", Text = "Buy 10 base upgrades", Stat = "Upgrades", Goal = 10, Reward = { Cash = 25000, LuckMinutes = 15 } },
 } :: { Award }
 
@@ -349,8 +418,9 @@ Config.Friends = {
 ------------------------------------------------------------------------
 -- Robux (IDs kommen aus ProductIds.luau; 0 = noch nicht angelegt -> Knopf versteckt)
 ------------------------------------------------------------------------
-export type PassDef = { Key: string, Name: string, Description: string, Price: number, Icon: string }
-export type ProductDef = { Key: string, Name: string, Description: string, Price: number, Icon: string }
+-- Season gesetzt = nur während des Events im Shop sichtbar
+export type PassDef = { Key: string, Name: string, Description: string, Price: number, Icon: string, Season: string? }
+export type ProductDef = { Key: string, Name: string, Description: string, Price: number, Icon: string, Season: string? }
 
 Config.GamePasses = {
 	{ Key = "VIP", Name = "VIP", Description = "1.5x cash, +25% luck, golden VIP tag", Price = 349, Icon = "👑" },
@@ -359,6 +429,7 @@ Config.GamePasses = {
 	{ Key = "LuckyAngler", Name = "Lucky Angler", Description = "2x luck forever", Price = 399, Icon = "🍀" },
 	{ Key = "BigAquarium", Name = "Big Aquarium", Description = "+5 aquarium slots", Price = 199, Icon = "🐠" },
 	{ Key = "MythicRod", Name = "Mythic Rod", Description = "Exclusive rod: 5x luck, 2x speed", Price = 499, Icon = "🎣" },
+	{ Key = "SnowCollector", Name = "Snow Collector", Description = "2x Snowflakes in every winter event", Price = 199, Icon = "❄️", Season = "Winter" },
 } :: { PassDef }
 
 Config.DevProducts = {
@@ -368,6 +439,10 @@ Config.DevProducts = {
 	{ Key = "ServerLuck", Name = "2x Server Luck", Description = "Everyone in the server gets 2x luck for 15 min", Price = 199, Icon = "🌟" },
 	{ Key = "PersonalLuck", Name = "3x Luck Potion", Description = "3x luck for 10 min", Price = 99, Icon = "🧪" },
 	{ Key = "MysteryBait", Name = "Mystery Bait", Description = "Your next catch is Epic or better (see odds)", Price = 149, Icon = "🎁" },
+	{ Key = "HolidayGift", Name = "Holiday Gift", Description = "A random winter fish straight to your bag (see odds)", Price = 99, Icon = "🎁", Season = "Winter" },
+	{ Key = "SnowflakePack", Name = "Snowflake Pack", Description = "500 Snowflakes for the Winter Shop", Price = 149, Icon = "❄️", Season = "Winter" },
+	{ Key = "BlizzardTotem", Name = "Blizzard Totem", Description = "Starts a 10 min BLIZZARD for the whole server", Price = 199, Icon = "🌨️", Season = "Winter" },
+	{ Key = "HolidayBundle", Name = "Holiday Bundle", Description = "Candy Cane Rod + 300 Snowflakes + 3 Mystery Bait", Price = 399, Icon = "🎄", Season = "Winter" },
 } :: { ProductDef }
 
 -- Wahrscheinlichkeiten für Mystery Bait (müssen laut Roblox-Regeln vor dem Kauf sichtbar sein)
@@ -377,6 +452,47 @@ Config.MysteryBaitOdds = {
 	{ Rarity = "Mythic", Chance = 0.045 },
 	{ Rarity = "Secret", Chance = 0.005 },
 }
+
+-- Quoten für das Holiday Gift (nur Winter-Fische, vor dem Kauf sichtbar)
+Config.HolidayGiftOdds = {
+	{ Rarity = "Rare", Chance = 0.60 },
+	{ Rarity = "Epic", Chance = 0.30 },
+	{ Rarity = "Legendary", Chance = 0.08 },
+	{ Rarity = "Mythic", Chance = 0.018 },
+	{ Rarity = "Secret", Chance = 0.002 },
+}
+
+Config.HolidayBundle = { Rod = "candycane", Snowflakes = 300, MysteryBait = 3 }
+
+------------------------------------------------------------------------
+-- Winter: Adventskalender ("12 Days of Fishmas") und Schneeflocken-Shop
+------------------------------------------------------------------------
+-- Tür n öffnet am Tag n des Events (ab Config.Season.Starts) und bleibt bis Event-Ende abholbar.
+Config.Calendar = {
+	{ Snowflakes = 50 },
+	{ Cash = 2500 },
+	{ FrostBait = 2 },
+	{ LuckMinutes = 15 },
+	{ Snowflakes = 100 },
+	{ MysteryBait = 1 },
+	{ Cash = 15000, FrostBait = 2 },
+	{ Snowflakes = 150 },
+	{ LuckMinutes = 30 },
+	{ MysteryBait = 2 },
+	{ Snowflakes = 250, FrostBait = 3 },
+	{ Rod = "frostbite", MysteryBait = 3 }, -- Tür 12: exklusive Rute
+} :: { Reward }
+
+export type WinterItem = { Id: string, Icon: string, Name: string, Text: string, Cost: number, Reward: Reward, Once: boolean? }
+
+Config.WinterShop = {
+	{ Id = "frostbait", Icon = "🧊", Name = "Frost Bait", Text = "Next catch is a winter fish", Cost = 40, Reward = { FrostBait = 1 } },
+	{ Id = "frostbait5", Icon = "🧊", Name = "Frost Bait x5", Text = "5 winter-fish baits", Cost = 175, Reward = { FrostBait = 5 } },
+	{ Id = "luck", Icon = "🧪", Name = "Cocoa Potion", Text = "3x luck for 20 min", Cost = 120, Reward = { LuckMinutes = 20 } },
+	{ Id = "mystery", Icon = "🎁", Name = "Mystery Bait", Text = "Next catch Epic or better", Cost = 200, Reward = { MysteryBait = 1 } },
+	{ Id = "cash", Icon = "💵", Name = "Stocking of Cash", Text = "$25K (grows with rebirths)", Cost = 80, Reward = { Cash = 25000 } },
+	{ Id = "candycane", Icon = "🍬", Name = "Candy Cane Rod", Text = "2.6x luck, 1.6x speed – yours forever", Cost = 600, Reward = { Rod = "candycane" }, Once = true },
+} :: { WinterItem }
 
 Config.CashPack = {
 	CashSmall = { Minutes = 15, Min = 2500 },
@@ -420,6 +536,10 @@ end
 Config.AwardById = {} :: { [string]: Award }
 for _, a in Config.Awards do
 	Config.AwardById[a.Id] = a
+end
+Config.WinterItemById = {} :: { [string]: WinterItem }
+for _, w in Config.WinterShop do
+	Config.WinterItemById[w.Id] = w
 end
 Config.UpgradeById = {} :: { [string]: Upgrade }
 for _, u in Config.Upgrades do

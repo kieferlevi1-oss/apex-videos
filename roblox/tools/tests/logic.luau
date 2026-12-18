@@ -136,6 +136,115 @@ check(FishLogic.TankSlots(0, false, 0) == 10, "10 Aquarien zum Start")
 check(FishLogic.TankSlots(30, true, 5) == Config.MaxTanks, "Aquarien gedeckelt")
 check(FishLogic.RebirthCost(1) == Config.Rebirth.BaseCost * Config.Rebirth.Growth, "Rebirth-Kosten")
 
+-- Weihnachts-Event (nur wenn das Spiel eine Saison hat)
+if Config.Season then
+	print("Winter-Event")
+	local S = Config.Season
+	check(S.Starts < S.Ends, "Saison: Start vor Ende")
+	check(Config.RegularFishCount + Config.WinterFishCount == #Config.Fish, "Fisch-Zählung stimmt")
+	check(Config.WinterFishCount > 0, "Es gibt Winter-Fische")
+	check(FishLogic.SeasonActive(S.Starts) and not FishLogic.SeasonActive(S.Ends) and not FishLogic.SeasonActive(S.Starts - 1), "SeasonActive-Grenzen")
+	check(FishLogic.CalendarOpen(1, S.Starts) and not FishLogic.CalendarOpen(2, S.Starts), "Tür 1 am ersten Tag, Tür 2 noch zu")
+	check(FishLogic.CalendarOpen(2, S.Starts + 86400), "Tür 2 am zweiten Tag")
+	check(not FishLogic.CalendarOpen(1, S.Ends), "Nach Event-Ende keine Türen")
+	check(S.Starts + (#Config.Calendar - 1) * 86400 < S.Ends, "Letzte Kalendertür öffnet vor Event-Ende")
+	for door, r in Config.Calendar do
+		if r.Rod then
+			check(Config.RodById[r.Rod] ~= nil, "Kalender-Rute existiert: Tür " .. door)
+		end
+	end
+	for _, w in Config.WinterShop do
+		check(w.Cost > 0, "Winter-Shop-Preis > 0: " .. w.Id)
+		if w.Reward.Rod then
+			check(Config.RodById[w.Reward.Rod] ~= nil, "Winter-Shop-Rute existiert: " .. w.Id)
+		end
+	end
+	check(Config.RodById[Config.HolidayBundle.Rod] ~= nil, "Bundle-Rute existiert")
+	for _, f in Config.Fish do
+		if f.Season then
+			check(Config.FishShapes[f.Id] ~= nil, "Winter-Fisch hat Form: " .. f.Id)
+		end
+	end
+	local giftSum = 0
+	for _, o in Config.HolidayGiftOdds do
+		giftSum += o.Chance
+	end
+	check(math.abs(giftSum - 1) < 1e-9, "Holiday-Gift-Quoten ergeben 100 %")
+	-- Außerhalb der Saison nie Winter-Fische
+	local leaked = 0
+	for _ = 1, 20000 do
+		local id = FishLogic.Roll({ Zone = "Abyss", Luck = 50 }, rng)
+		if Config.FishById[id].Season then
+			leaked += 1
+		end
+	end
+	check(leaked == 0, "Ohne Saison keine Winter-Fische")
+	-- In der Saison: Anteil Winter-Fische, Zonen eingehalten
+	for _, zone in { "Shore", "Deep", "Abyss" } do
+		local winterN = 0
+		local N = 20000
+		for _ = 1, N do
+			local id = FishLogic.Roll({ Zone = zone, Luck = 3, Season = S.Id }, rng)
+			local def = Config.FishById[id]
+			assert(table.find(def.Zones, zone), "Fisch nicht in Zone: " .. id)
+			if def.Season then
+				winterN += 1
+			end
+		end
+		print(string.format("  %s: %.1f%% Winter-Fische", zone, winterN / N * 100))
+		check(winterN > N * 0.15 and winterN < N * 0.4, "Winter-Anteil plausibel in " .. zone)
+	end
+	-- Frost Bait: Common bis Epic haben Winter-Fische in jeder Zone -> fast immer Winter
+	local frost = 0
+	for _ = 1, 2000 do
+		local id = FishLogic.Roll({ Zone = "Shore", Luck = 1, Season = S.Id, WinterOnly = true }, rng)
+		if Config.FishById[id].Season then
+			frost += 1
+		end
+	end
+	check(frost > 1900, "Frost Bait gibt (fast) immer Winter-Fische (" .. frost .. "/2000)")
+	-- Holiday Gift
+	local giftOk = true
+	for _ = 1, 2000 do
+		local id, w = FishLogic.RollGift(rng)
+		local def = Config.FishById[id]
+		if not def.Season or Config.RarityRank[def.Rarity] < 3 or w < def.MinW - 0.05 or w > def.MaxW + 0.05 then
+			giftOk = false
+		end
+	end
+	check(giftOk, "Holiday Gift: nur Winter-Fische ab Rare")
+	-- Blizzard: Frozen-Mutation
+	local frozen = 0
+	for _ = 1, 5000 do
+		local _, _, m = FishLogic.Roll({ Zone = "Shore", Luck = 1, Season = S.Id, EventMutation = "Frozen", EventMutationChance = 0.08 }, rng)
+		if m == "Frozen" then
+			frozen += 1
+		end
+	end
+	check(frozen > 250 and frozen < 550, "Frozen-Mutation ca. 8 % (" .. frozen .. "/5000)")
+	-- Schneeflocken
+	local snowCommon = FishLogic.SnowflakesFor({ Uid = "1", Id = "puddle_perch", W = 1, M = "" }, 1)
+	local snowWinter = FishLogic.SnowflakesFor({ Uid = "1", Id = "candy_cane_carp", W = 1, M = "Frozen" }, 2)
+	check(snowCommon == 1, "Common = 1 Schneeflocke")
+	check(snowWinter == 8, "Winter + Frozen + Blizzard = 8 (" .. snowWinter .. ")")
+	for code, r in Config.Codes do
+		if r.Snowflakes then
+			check(r.Expires == S.Ends, "Winter-Code läuft mit dem Event ab: " .. code)
+		end
+	end
+	-- "Book Complete" bleibt nach dem Event erreichbar
+	local bookAll = Config.AwardById.bookAll
+	check(bookAll.Goal == Config.RegularFishCount, "Book Complete zählt nur normale Fische")
+	local fakeIndex = {}
+	for _, f in Config.Fish do
+		if not f.Season then
+			fakeIndex[f.Id] = true
+		end
+	end
+	check(FishLogic.AwardProgress({ Index = fakeIndex }, bookAll) == bookAll.Goal, "Book Complete ohne Winter-Fische erreichbar")
+	check(FishLogic.AwardProgress({ Index = fakeIndex }, Config.AwardById.winterAll) == 0, "Winter-Auszeichnung zählt nur Winter-Fische")
+end
+
 -- Wirtschaft grob: Payback der Ruten
 print("Wirtschaft (Info)")
 for _, rod in Config.Rods do

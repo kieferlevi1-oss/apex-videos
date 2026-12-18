@@ -155,7 +155,7 @@ local function buildUi(parent: ScreenGui)
 	Ui.stroke(5).Parent = catchCard
 end
 
-local function showCatch(item: FishLogic.Item, valueText: string, isNew: boolean, where: string)
+local function showCatch(item: FishLogic.Item, valueText: string, isNew: boolean, where: string, snowflakes: number?)
 	for _, c in catchCard:GetChildren() do
 		if not c:IsA("UICorner") and not c:IsA("UIStroke") then
 			c:Destroy()
@@ -184,9 +184,14 @@ local function showCatch(item: FishLogic.Item, valueText: string, isNew: boolean
 		end
 	end)
 	Ui.label({ Text = (if isNew then "✨ NEW! " else "") .. FishLogic.DisplayName(item), Position = UDim2.fromOffset(10, 165), Size = UDim2.new(1, -20, 0, 34), Parent = catchCard })
-	Ui.label({ Text = def.Rarity, TextColor3 = rarity.Color, Position = UDim2.fromOffset(10, 200), Size = UDim2.new(1, -20, 0, 26), Parent = catchCard })
+	local rarityText = def.Rarity .. (if def.Season then "  ❄️ WINTER" else "")
+	Ui.label({ Text = rarityText, TextColor3 = rarity.Color, Position = UDim2.fromOffset(10, 200), Size = UDim2.new(1, -20, 0, 26), Parent = catchCard })
 	Ui.label({ Text = string.format("%.1f kg  •  %s", item.W, valueText), TextColor3 = Ui.Colors.Sub, Position = UDim2.fromOffset(10, 230), Size = UDim2.new(1, -20, 0, 24), Parent = catchCard })
-	Ui.label({ Text = if where == "bag" then "Added to your 🎒 bag" else "Added to your aquarium", TextColor3 = Ui.Colors.Sub, Position = UDim2.fromOffset(10, 260), Size = UDim2.new(1, -20, 0, 20), Parent = catchCard })
+	local whereText = if where == "bag" then "Added to your 🎒 bag" else "Added to your aquarium"
+	if snowflakes and snowflakes > 0 then
+		whereText ..= "  •  +" .. snowflakes .. " ❄️"
+	end
+	Ui.label({ Text = whereText, TextColor3 = Ui.Colors.Sub, Position = UDim2.fromOffset(10, 260), Size = UDim2.new(1, -20, 0, 20), Parent = catchCard })
 	catchCard.Visible = true
 	local scale = catchCard:FindFirstChildOfClass("UIScale") or Ui.new("UIScale", { Parent = catchCard })
 	scale.Scale = 0.5
@@ -282,7 +287,7 @@ local function reel(token: string, difficulty: number, control: number, auto: bo
 	if res.Escaped then
 		notify("💨 The fish got away…", Color3.fromRGB(255, 140, 140))
 	elseif res.Item then
-		showCatch(res.Item, res.ValueText, res.New, res.Where)
+		showCatch(res.Item, res.ValueText, res.New, res.Where, res.Snowflakes)
 	end
 end
 

@@ -91,6 +91,9 @@ function FishBook.Init(panel: Ui.Panel): (any) -> ()
 			table.insert(places, Config.Zones[zoneId].Name)
 		end
 		local lines = { "📍 " .. table.concat(places, ", ") }
+		if def.Season then
+			table.insert(lines, 1, "❄️ Winter event only – LIMITED")
+		end
 		if known then
 			table.insert(lines, string.format("⚖️ %s-%s kg", Format.Number(def.MinW), Format.Number(def.MaxW)))
 			table.insert(lines, "💰 about " .. Format.Cash(def.Value))

@@ -20,6 +20,8 @@ export type RollContext = {
 	EventMutationChance: number?,
 	MutationMult: number?, -- Mutation Lab
 	ForcedOdds: { { Rarity: string, Chance: number } }?,
+	Season: string?, -- aktives Saison-Event (Winter-Fische möglich)
+	WinterOnly: boolean?, -- Frost Bait: wenn möglich garantiert ein Winter-Fisch
 }
 
 type Rng = () -> number
@@ -46,11 +48,58 @@ function FishLogic.Income(item: Item): number
 	return FishLogic.Value(item) * Config.IncomeRate
 end
 
+------------------------------------------------------------------------
+-- Saison-Event
+------------------------------------------------------------------------
+function FishLogic.SeasonActive(now: number): boolean
+	return now >= Config.Season.Starts and now < Config.Season.Ends
+end
+
+-- Aktive Saison-Id oder nil
+function FishLogic.ActiveSeason(now: number): string?
+	return if FishLogic.SeasonActive(now) then Config.Season.Id else nil
+end
+
+-- Tür des Adventskalenders offen? (Tür 1 am ersten Tag, danach jeden Tag eine mehr)
+function FishLogic.CalendarOpen(door: number, now: number): boolean
+	if not FishLogic.SeasonActive(now) or door < 1 or door > #Config.Calendar then
+		return false
+	end
+	return now >= Config.Season.Starts + (door - 1) * 86400
+end
+
+-- Sekunden bis zur nächsten Kalendertür (nil = keine mehr)
+function FishLogic.NextDoorIn(now: number): number?
+	for door = 1, #Config.Calendar do
+		local at = Config.Season.Starts + (door - 1) * 86400
+		if at > now then
+			return if at < Config.Season.Ends then at - now else nil
+		end
+	end
+	return nil
+end
+
+-- Schneeflocken für einen Fang. mult = Event * Gamepass
+function FishLogic.SnowflakesFor(item: Item, mult: number): number
+	local def = Config.FishById[item.Id]
+	if not def then
+		return 0
+	end
+	local n = Config.Season.Snowflakes[Config.RarityRank[def.Rarity]] or 1
+	if def.Season then
+		n *= Config.Season.WinterFishBonus
+	end
+	if item.M == "Frozen" then
+		n *= Config.Season.FrozenBonus
+	end
+	return math.floor(n * mult + 0.5)
+end
+
 -- Gewichtete Seltenheits-Tabelle für eine Zone und ein Glück
 function FishLogic.RarityWeights(zoneId: string, luck: number): { { Rarity: string, Weight: number } }
 	local available: { [string]: boolean } = {}
 	for _, f in Config.Fish do
-		if table.find(f.Zones, zoneId) then
+		if not f.Season and table.find(f.Zones, zoneId) then
 			available[f.Rarity] = true
 		end
 	end
@@ -92,10 +141,11 @@ local function pickWeighted(entries: { { Rarity: string, Weight: number } }, rng
 	return entries[#entries].Rarity
 end
 
-local function fishOfRarity(rarity: string, zoneId: string?): { Config.FishDef }
+-- season = nil: normale Fische, sonst nur Fische dieser Saison
+local function fishOfRarity(rarity: string, zoneId: string?, season: string?): { Config.FishDef }
 	local list = {}
 	for _, f in Config.Fish do
-		if f.Rarity == rarity and (zoneId == nil or table.find(f.Zones, zoneId)) then
+		if f.Rarity == rarity and f.Season == season and (zoneId == nil or table.find(f.Zones, zoneId)) then
 			table.insert(list, f)
 		end
 	end
@@ -106,6 +156,7 @@ end
 function FishLogic.Roll(ctx: RollContext, rng: Rng): (string, number, string)
 	local rarity: string
 	local pool: { Config.FishDef }
+	local zoneFilter: string? = ctx.Zone
 	if ctx.ForcedOdds then
 		local entries = {}
 		for _, o in ctx.ForcedOdds do
@@ -113,10 +164,18 @@ function FishLogic.Roll(ctx: RollContext, rng: Rng): (string, number, string)
 		end
 		rarity = pickWeighted(entries, rng)
 		-- Mystery Bait darf jeden Fisch dieser Seltenheit geben, egal welche Zone
+		zoneFilter = nil
 		pool = fishOfRarity(rarity, nil)
 	else
 		rarity = pickWeighted(FishLogic.RarityWeights(ctx.Zone, ctx.Luck), rng)
 		pool = fishOfRarity(rarity, ctx.Zone)
+	end
+	-- Saison: ein Teil der Fänge wird zum Winter-Fisch derselben Seltenheit
+	if ctx.Season then
+		local seasonal = fishOfRarity(rarity, zoneFilter, ctx.Season)
+		if #seasonal > 0 and (ctx.WinterOnly or rng() < Config.Season.WinterShare) then
+			pool = seasonal
+		end
 	end
 	if #pool == 0 then
 		pool = fishOfRarity("Common", nil)
@@ -146,6 +205,22 @@ function FishLogic.Roll(ctx: RollContext, rng: Rng): (string, number, string)
 		end
 	end
 	return def.Id, weight, mutation
+end
+
+-- Holiday Gift (Robux): Winter-Fisch nach Config.HolidayGiftOdds, egal welche Zone
+function FishLogic.RollGift(rng: Rng): (string, number)
+	local entries = {}
+	for _, o in Config.HolidayGiftOdds do
+		table.insert(entries, { Rarity = o.Rarity, Weight = o.Chance })
+	end
+	local rarity = pickWeighted(entries, rng)
+	local pool = fishOfRarity(rarity, nil, Config.Season.Id)
+	if #pool == 0 then
+		pool = fishOfRarity("Rare", nil, Config.Season.Id)
+	end
+	local def = pool[math.clamp(math.floor(rng() * #pool) + 1, 1, #pool)]
+	local weight = def.MinW + (def.MaxW - def.MinW) * rng() ^ 2
+	return def.Id, math.floor(weight * 10 + 0.5) / 10
 end
 
 -- Bisschen Schwierigkeit fürs Minispiel
@@ -212,9 +287,10 @@ function FishLogic.AwardProgress(data: any, award: Config.Award): number
 		return FishLogic.TotalUpgrades(data.Upgrades)
 	end
 	local n = 0
-	if award.Stat == "Species" then
+	if award.Stat == "Species" or award.Stat == "Winter" then
+		local winter = award.Stat == "Winter"
 		for _, def in Config.Fish do
-			if data.Index[def.Id] then
+			if data.Index[def.Id] and (def.Season ~= nil) == winter then
 				n += 1
 			end
 		end

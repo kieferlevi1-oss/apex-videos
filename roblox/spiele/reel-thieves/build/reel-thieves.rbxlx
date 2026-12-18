@@ -39,7 +39,26 @@ local Config = {}
 
 Config.GameName = "Reel Thieves"
 Config.DataStoreName = "ReelThieves_v1"
-Config.Version = "1.4.0"
+Config.Version = "1.5.0"
+
+------------------------------------------------------------------------
+-- Saison-Event (Weihnachten). Zeiten in Unix-Sekunden (UTC).
+-- Nach Ende verschwinden Schnee, Winter-Fische, Kalender und Winter-Angebote automatisch;
+-- gefangene Winter-Fische und Ruten bleiben (= begrenzt, wertvoll zum Klauen).
+------------------------------------------------------------------------
+Config.Season = {
+	Id = "Winter",
+	Name = "FROZEN HOLIDAYS",
+	Starts = 1797552000, -- 18.12.2026 00:00 UTC
+	Ends = 1799366400, -- 08.01.2027 00:00 UTC (letzter Tag: 7. Januar)
+	WinterShare = 0.3, -- Anteil Winter-Fische, wenn es in der gewürfelten Seltenheit einen gibt
+	-- Schneeflocken pro Fang nach Seltenheit (Common .. Celestial)
+	Snowflakes = { 1, 1, 2, 3, 5, 8, 15, 25 },
+	WinterFishBonus = 2, -- Winter-Fisch = doppelte Schneeflocken
+	FrozenBonus = 2, -- Frozen-Mutation = doppelte Schneeflocken
+	SnowflakePack = 500, -- Robux-Produkt
+	BlizzardMinutes = 10, -- Robux-Produkt "Blizzard Totem"
+}
 
 ------------------------------------------------------------------------
 -- Wirtschaft
@@ -120,6 +139,7 @@ export type FishDef = {
 	Accent: Color3,
 	Size: number,
 	Zones: { string },
+	Season: string?, -- nur während dieses Events fangbar (danach "limited")
 }
 
 local ALL = { "Shore", "Deep", "Abyss" }
@@ -205,7 +225,30 @@ Config.Fish = {
 	{ Id = "star_serpent", Name = "Star Serpent", Rarity = "Celestial", Value = 40000000, MinW = 1000, MaxW = 4000, Color = Color3.fromRGB(90,110,255), Accent = Color3.fromRGB(255,245,170), Size = 3.8, Zones = DEEP },
 	{ Id = "galaxy_emperor", Name = "Galaxy Emperor", Rarity = "Celestial", Value = 100000000, MinW = 3000, MaxW = 12000, Color = Color3.fromRGB(60,20,120), Accent = Color3.fromRGB(255,120,240), Size = 4, Zones = ABYSS },
 	{ Id = "tom_fisch", Name = "Tom Fisch", Rarity = "Celestial", Value = 250000000, MinW = 5000, MaxW = 20000, Color = Color3.fromRGB(227, 11, 92), Accent = Color3.fromRGB(120, 235, 80), Size = 4, Zones = ABYSS },
+	-- ❄️ Winter-Fische (nur während Config.Season fangbar)
+	{ Id = "candy_cane_carp", Name = "Candy Cane Carp", Rarity = "Common", Value = 25, MinW = 0.5, MaxW = 2.5, Color = Color3.fromRGB(245, 245, 250), Accent = Color3.fromRGB(225, 30, 45), Size = 1, Zones = ALL, Season = "Winter" },
+	{ Id = "snowball_sprat", Name = "Snowball Sprat", Rarity = "Common", Value = 20, MinW = 0.2, MaxW = 1.2, Color = Color3.fromRGB(235, 245, 255), Accent = Color3.fromRGB(160, 200, 240), Size = 0.8, Zones = ALL, Season = "Winter" },
+	{ Id = "gingerbread_goby", Name = "Gingerbread Goby", Rarity = "Uncommon", Value = 130, MinW = 0.8, MaxW = 3, Color = Color3.fromRGB(175, 105, 55), Accent = Color3.fromRGB(250, 250, 250), Size = 1.1, Zones = ALL, Season = "Winter" },
+	{ Id = "tinsel_tetra", Name = "Tinsel Tetra", Rarity = "Uncommon", Value = 150, MinW = 0.3, MaxW = 1.4, Color = Color3.fromRGB(255, 215, 70), Accent = Color3.fromRGB(40, 170, 80), Size = 0.9, Zones = ALL, Season = "Winter" },
+	{ Id = "ornament_puffer", Name = "Ornament Puffer", Rarity = "Rare", Value = 900, MinW = 1, MaxW = 5, Color = Color3.fromRGB(210, 25, 50), Accent = Color3.fromRGB(255, 215, 80), Size = 1.3, Zones = ALL, Season = "Winter" },
+	{ Id = "mistletoe_mackerel", Name = "Mistletoe Mackerel", Rarity = "Rare", Value = 1100, MinW = 2, MaxW = 8, Color = Color3.fromRGB(40, 140, 70), Accent = Color3.fromRGB(240, 40, 60), Size = 1.5, Zones = ALL, Season = "Winter" },
+	{ Id = "reindeer_ray", Name = "Reindeer Ray", Rarity = "Epic", Value = 7000, MinW = 6, MaxW = 18, Color = Color3.fromRGB(150, 95, 55), Accent = Color3.fromRGB(255, 50, 50), Size = 1.9, Zones = ALL, Season = "Winter" },
+	{ Id = "snowman_sunfish", Name = "Snowman Sunfish", Rarity = "Epic", Value = 8500, MinW = 5, MaxW = 16, Color = Color3.fromRGB(250, 252, 255), Accent = Color3.fromRGB(255, 130, 30), Size = 1.8, Zones = ALL, Season = "Winter" },
+	{ Id = "nutcracker_needlefish", Name = "Nutcracker Needlefish", Rarity = "Legendary", Value = 80000, MinW = 15, MaxW = 50, Color = Color3.fromRGB(200, 20, 40), Accent = Color3.fromRGB(255, 205, 60), Size = 2.4, Zones = DEEP, Season = "Winter" },
+	{ Id = "yule_dragonfish", Name = "Yule Dragonfish", Rarity = "Mythic", Value = 800000, MinW = 60, MaxW = 200, Color = Color3.fromRGB(30, 120, 70), Accent = Color3.fromRGB(255, 230, 120), Size = 3, Zones = DEEP, Season = "Winter" },
+	{ Id = "sleigh_shark", Name = "Sleigh Shark", Rarity = "Secret", Value = 15000000, MinW = 500, MaxW = 2500, Color = Color3.fromRGB(180, 20, 35), Accent = Color3.fromRGB(255, 255, 255), Size = 3.7, Zones = ABYSS, Season = "Winter" },
 } :: { FishDef }
+
+-- Anzahl normaler Fische (für "Book Complete") und Winter-Fische
+Config.RegularFishCount = 0
+Config.WinterFishCount = 0
+for _, f in Config.Fish do
+	if f.Season then
+		Config.WinterFishCount += 1
+	else
+		Config.RegularFishCount += 1
+	end
+end
 
 -- Körperform je Fisch (siehe FishShapes). Nicht genannte Fische sind "Classic".
 Config.FishShapes = {
@@ -224,6 +267,9 @@ Config.FishShapes = {
 	void_whale = "Whale", shark_king = "Shark", time_eater = "Angler", glitch_goliath = "Pixel",
 	shadow_megalodon = "Shark", quantum_coelacanth = "Long",
 	star_serpent = "Dragon", galaxy_emperor = "Whale", tom_fisch = "Berry",
+	candy_cane_carp = "Long", snowball_sprat = "Round", gingerbread_goby = "Tall", tinsel_tetra = "Tall",
+	ornament_puffer = "Puffer", mistletoe_mackerel = "Shark", reindeer_ray = "Ray", snowman_sunfish = "Round",
+	nutcracker_needlefish = "Sword", yule_dragonfish = "Dragon", sleigh_shark = "Shark",
 } :: { [string]: string }
 
 export type Mutation = { Id: string, Mult: number, Chance: number, Color: Color3?, Material: Enum.Material? }
@@ -233,6 +279,7 @@ Config.Mutations = {
 	{ Id = "Golden", Mult = 2, Chance = 0.06, Color = Color3.fromRGB(255, 205, 60), Material = Enum.Material.Foil },
 	{ Id = "Diamond", Mult = 3, Chance = 0.025, Color = Color3.fromRGB(190, 240, 255), Material = Enum.Material.Glass },
 	{ Id = "Tidal", Mult = 4, Chance = 0, Color = Color3.fromRGB(40, 220, 255), Material = Enum.Material.Neon },
+	{ Id = "Frozen", Mult = 3.5, Chance = 0, Color = Color3.fromRGB(200, 240, 255), Material = Enum.Material.Ice }, -- nur im Blizzard
 	{ Id = "Rainbow", Mult = 5, Chance = 0.006, Color = nil, Material = Enum.Material.Neon },
 } :: { Mutation }
 
@@ -247,7 +294,7 @@ export type Rod = {
 	Speed: number,
 	Control: number, -- Breite des Fangbalkens (0..1)
 	Color: Color3,
-	Source: string, -- "Shop", "Code", "Referral", "GamePass", "Award"
+	Source: string, -- "Shop", "Code", "Referral", "GamePass", "Award", "Snowflakes", "Calendar"
 }
 
 Config.Rods = {
@@ -262,30 +309,50 @@ Config.Rods = {
 	{ Id = "tiktok", Name = "TikTok Rod", Price = nil, Luck = 1.8, Speed = 1.5, Control = 0.31, Color = Color3.fromRGB(255, 40, 90), Source = "Code" },
 	{ Id = "friend", Name = "Friendship Rod", Price = nil, Luck = 2.2, Speed = 1.5, Control = 0.32, Color = Color3.fromRGB(255, 160, 210), Source = "Referral" },
 	{ Id = "mythic", Name = "Mythic Rod", Price = nil, Luck = 5, Speed = 2, Control = 0.35, Color = Color3.fromRGB(255, 60, 120), Source = "GamePass" },
+	{ Id = "candycane", Name = "Candy Cane Rod", Price = nil, Luck = 2.6, Speed = 1.6, Control = 0.32, Color = Color3.fromRGB(235, 40, 60), Source = "Snowflakes" },
+	{ Id = "frostbite", Name = "Frostbite Rod", Price = nil, Luck = 4.5, Speed = 1.9, Control = 0.34, Color = Color3.fromRGB(140, 220, 255), Source = "Calendar" },
 	{ Id = "collector", Name = "Collector Rod", Price = nil, Luck = 6, Speed = 2, Control = 0.36, Color = Color3.fromRGB(255, 245, 150), Source = "Award" },
 } :: { Rod }
 
 ------------------------------------------------------------------------
 -- Events (laufen automatisch)
 ------------------------------------------------------------------------
+export type GameEvent = {
+	Id: string,
+	Name: string,
+	Icon: string?,
+	Luck: number,
+	Mutation: string,
+	MutationChance: number,
+	Snowflakes: number?, -- Schneeflocken-Multiplikator
+	Season: string?, -- nur während dieses Saison-Events
+	Color: Color3,
+}
+
 Config.Events = {
 	Interval = 900, -- alle 15 Minuten
 	Duration = 300, -- 5 Minuten
 	List = {
 		{ Id = "LuckyTide", Name = "LUCKY TIDE", Luck = 2, Mutation = "Tidal", MutationChance = 0.05, Color = Color3.fromRGB(40, 220, 255) },
 		{ Id = "GoldenHour", Name = "GOLDEN HOUR", Luck = 1.25, Mutation = "Golden", MutationChance = 0.25, Color = Color3.fromRGB(255, 205, 60) },
-	},
+		-- Nur während Config.Season: mehr Glück, Frozen-Mutation, doppelte Schneeflocken
+		{ Id = "Blizzard", Name = "BLIZZARD", Icon = "❄️", Luck = 2, Mutation = "Frozen", MutationChance = 0.08, Snowflakes = 2, Season = "Winter", Color = Color3.fromRGB(190, 235, 255) },
+	} :: { GameEvent },
 }
 
 ------------------------------------------------------------------------
 -- Belohnungen
 ------------------------------------------------------------------------
--- Codes: Großschreibung egal. Reward-Felder: Cash, Rod, LuckMinutes, MysteryBait. Expires = os.time() oder nil.
+-- Codes: Großschreibung egal. Reward-Felder: Cash, Rod, LuckMinutes, MysteryBait, Snowflakes, FrostBait.
+-- Expires = Unix-Zeit oder nil.
 Config.Codes = {
 	TIKTOK = { Rod = "tiktok", Cash = 1000 },
 	RELEASE = { Cash = 2500, LuckMinutes = 15 },
 	REELTHIEVES = { MysteryBait = 1 },
-} :: { [string]: { Cash: number?, Rod: string?, LuckMinutes: number?, MysteryBait: number?, Expires: number? } }
+	-- Weihnachten (gelten bis Event-Ende)
+	XMAS = { Snowflakes = 150, MysteryBait = 1, LuckMinutes = 15, Expires = Config.Season.Ends },
+	FISHMAS = { Snowflakes = 100, FrostBait = 3, Expires = Config.Season.Ends },
+} :: { [string]: { Cash: number?, Rod: string?, LuckMinutes: number?, MysteryBait: number?, Snowflakes: number?, FrostBait: number?, Expires: number? } }
 
 -- Tägliche Belohnung, Tag 1 bis 7, danach wieder von vorn
 Config.DailyRewards = {
@@ -310,7 +377,7 @@ Config.PlaytimeRewards = {
 ------------------------------------------------------------------------
 -- Auszeichnungen. Stat siehe FishLogic.AwardProgress. Cash wächst mit den Rebirths.
 ------------------------------------------------------------------------
-export type Reward = { Cash: number?, Rod: string?, LuckMinutes: number?, MysteryBait: number? }
+export type Reward = { Cash: number?, Rod: string?, LuckMinutes: number?, MysteryBait: number?, Snowflakes: number?, FrostBait: number? }
 export type Award = { Id: string, Icon: string, Name: string, Text: string, Stat: string, Rarity: string?, Goal: number, Reward: Reward }
 
 Config.Awards = {
@@ -322,7 +389,7 @@ Config.Awards = {
 	{ Id = "book20", Icon = "📖", Name = "Fish Expert", Text = "Discover 20 species", Stat = "Species", Goal = 20, Reward = { Cash = 50000, MysteryBait = 1 } },
 	{ Id = "book30", Icon = "📖", Name = "Fish Professor", Text = "Discover 30 species", Stat = "Species", Goal = 30, Reward = { Rod = "collector" } },
 	{ Id = "book50", Icon = "📖", Name = "Fish Genius", Text = "Discover 50 species", Stat = "Species", Goal = 50, Reward = { Cash = 5000000, MysteryBait = 5 } },
-	{ Id = "bookAll", Icon = "👑", Name = "Book Complete", Text = "Discover every species", Stat = "Species", Goal = #Config.Fish, Reward = { Cash = 100000000, MysteryBait = 10 } },
+	{ Id = "bookAll", Icon = "👑", Name = "Book Complete", Text = "Discover every species", Stat = "Species", Goal = Config.RegularFishCount, Reward = { Cash = 100000000, MysteryBait = 10 } },
 	{ Id = "legendary1", Icon = "⭐", Name = "Living Legend", Text = "Catch a Legendary or better", Stat = "Rarity", Rarity = "Legendary", Goal = 1, Reward = { Cash = 10000, LuckMinutes = 15 } },
 	{ Id = "mythic1", Icon = "🔥", Name = "Myth Hunter", Text = "Catch a Mythic or better", Stat = "Rarity", Rarity = "Mythic", Goal = 1, Reward = { Cash = 100000, MysteryBait = 2 } },
 	{ Id = "secret1", Icon = "🤫", Name = "Secret Keeper", Text = "Catch a Secret or better", Stat = "Rarity", Rarity = "Secret", Goal = 1, Reward = { Cash = 1000000, MysteryBait = 5 } },
@@ -333,6 +400,8 @@ Config.Awards = {
 	{ Id = "earn1b", Icon = "💰", Name = "Billionaire", Text = "Earn $1B in total", Stat = "Earned", Goal = 1000000000, Reward = { Cash = 25000000, MysteryBait = 3 } },
 	{ Id = "rebirth1", Icon = "♻️", Name = "Fresh Start", Text = "Rebirth once", Stat = "Rebirths", Goal = 1, Reward = { Cash = 5000, LuckMinutes = 15 } },
 	{ Id = "rebirth5", Icon = "♻️", Name = "Reborn", Text = "Rebirth 5 times", Stat = "Rebirths", Goal = 5, Reward = { Cash = 100000, MysteryBait = 3 } },
+	{ Id = "winterAll", Icon = "❄️", Name = "Winter Collector", Text = "Discover every winter fish", Stat = "Winter", Goal = Config.WinterFishCount, Reward = { Cash = 1000000, Snowflakes = 500, MysteryBait = 5 } },
+	{ Id = "winter3", Icon = "☃️", Name = "Snow Spotter", Text = "Discover 3 winter fish", Stat = "Winter", Goal = 3, Reward = { Cash = 10000, Snowflakes = 100 } },
 	{ Id = "base10", Icon = "🏠", Name = "Home Improver", Text = "Buy 10 base upgrades", Stat = "Upgrades", Goal = 10, Reward = { Cash = 25000, LuckMinutes = 15 } },
 } :: { Award }
 
@@ -379,8 +448,9 @@ Config.Friends = {
 ------------------------------------------------------------------------
 -- Robux (IDs kommen aus ProductIds.luau; 0 = noch nicht angelegt -> Knopf versteckt)
 ------------------------------------------------------------------------
-export type PassDef = { Key: string, Name: string, Description: string, Price: number, Icon: string }
-export type ProductDef = { Key: string, Name: string, Description: string, Price: number, Icon: string }
+-- Season gesetzt = nur während des Events im Shop sichtbar
+export type PassDef = { Key: string, Name: string, Description: string, Price: number, Icon: string, Season: string? }
+export type ProductDef = { Key: string, Name: string, Description: string, Price: number, Icon: string, Season: string? }
 
 Config.GamePasses = {
 	{ Key = "VIP", Name = "VIP", Description = "1.5x cash, +25% luck, golden VIP tag", Price = 349, Icon = "👑" },
@@ -389,6 +459,7 @@ Config.GamePasses = {
 	{ Key = "LuckyAngler", Name = "Lucky Angler", Description = "2x luck forever", Price = 399, Icon = "🍀" },
 	{ Key = "BigAquarium", Name = "Big Aquarium", Description = "+5 aquarium slots", Price = 199, Icon = "🐠" },
 	{ Key = "MythicRod", Name = "Mythic Rod", Description = "Exclusive rod: 5x luck, 2x speed", Price = 499, Icon = "🎣" },
+	{ Key = "SnowCollector", Name = "Snow Collector", Description = "2x Snowflakes in every winter event", Price = 199, Icon = "❄️", Season = "Winter" },
 } :: { PassDef }
 
 Config.DevProducts = {
@@ -398,6 +469,10 @@ Config.DevProducts = {
 	{ Key = "ServerLuck", Name = "2x Server Luck", Description = "Everyone in the server gets 2x luck for 15 min", Price = 199, Icon = "🌟" },
 	{ Key = "PersonalLuck", Name = "3x Luck Potion", Description = "3x luck for 10 min", Price = 99, Icon = "🧪" },
 	{ Key = "MysteryBait", Name = "Mystery Bait", Description = "Your next catch is Epic or better (see odds)", Price = 149, Icon = "🎁" },
+	{ Key = "HolidayGift", Name = "Holiday Gift", Description = "A random winter fish straight to your bag (see odds)", Price = 99, Icon = "🎁", Season = "Winter" },
+	{ Key = "SnowflakePack", Name = "Snowflake Pack", Description = "500 Snowflakes for the Winter Shop", Price = 149, Icon = "❄️", Season = "Winter" },
+	{ Key = "BlizzardTotem", Name = "Blizzard Totem", Description = "Starts a 10 min BLIZZARD for the whole server", Price = 199, Icon = "🌨️", Season = "Winter" },
+	{ Key = "HolidayBundle", Name = "Holiday Bundle", Description = "Candy Cane Rod + 300 Snowflakes + 3 Mystery Bait", Price = 399, Icon = "🎄", Season = "Winter" },
 } :: { ProductDef }
 
 -- Wahrscheinlichkeiten für Mystery Bait (müssen laut Roblox-Regeln vor dem Kauf sichtbar sein)
@@ -407,6 +482,47 @@ Config.MysteryBaitOdds = {
 	{ Rarity = "Mythic", Chance = 0.045 },
 	{ Rarity = "Secret", Chance = 0.005 },
 }
+
+-- Quoten für das Holiday Gift (nur Winter-Fische, vor dem Kauf sichtbar)
+Config.HolidayGiftOdds = {
+	{ Rarity = "Rare", Chance = 0.60 },
+	{ Rarity = "Epic", Chance = 0.30 },
+	{ Rarity = "Legendary", Chance = 0.08 },
+	{ Rarity = "Mythic", Chance = 0.018 },
+	{ Rarity = "Secret", Chance = 0.002 },
+}
+
+Config.HolidayBundle = { Rod = "candycane", Snowflakes = 300, MysteryBait = 3 }
+
+------------------------------------------------------------------------
+-- Winter: Adventskalender ("12 Days of Fishmas") und Schneeflocken-Shop
+------------------------------------------------------------------------
+-- Tür n öffnet am Tag n des Events (ab Config.Season.Starts) und bleibt bis Event-Ende abholbar.
+Config.Calendar = {
+	{ Snowflakes = 50 },
+	{ Cash = 2500 },
+	{ FrostBait = 2 },
+	{ LuckMinutes = 15 },
+	{ Snowflakes = 100 },
+	{ MysteryBait = 1 },
+	{ Cash = 15000, FrostBait = 2 },
+	{ Snowflakes = 150 },
+	{ LuckMinutes = 30 },
+	{ MysteryBait = 2 },
+	{ Snowflakes = 250, FrostBait = 3 },
+	{ Rod = "frostbite", MysteryBait = 3 }, -- Tür 12: exklusive Rute
+} :: { Reward }
+
+export type WinterItem = { Id: string, Icon: string, Name: string, Text: string, Cost: number, Reward: Reward, Once: boolean? }
+
+Config.WinterShop = {
+	{ Id = "frostbait", Icon = "🧊", Name = "Frost Bait", Text = "Next catch is a winter fish", Cost = 40, Reward = { FrostBait = 1 } },
+	{ Id = "frostbait5", Icon = "🧊", Name = "Frost Bait x5", Text = "5 winter-fish baits", Cost = 175, Reward = { FrostBait = 5 } },
+	{ Id = "luck", Icon = "🧪", Name = "Cocoa Potion", Text = "3x luck for 20 min", Cost = 120, Reward = { LuckMinutes = 20 } },
+	{ Id = "mystery", Icon = "🎁", Name = "Mystery Bait", Text = "Next catch Epic or better", Cost = 200, Reward = { MysteryBait = 1 } },
+	{ Id = "cash", Icon = "💵", Name = "Stocking of Cash", Text = "$25K (grows with rebirths)", Cost = 80, Reward = { Cash = 25000 } },
+	{ Id = "candycane", Icon = "🍬", Name = "Candy Cane Rod", Text = "2.6x luck, 1.6x speed – yours forever", Cost = 600, Reward = { Rod = "candycane" }, Once = true },
+} :: { WinterItem }
 
 Config.CashPack = {
 	CashSmall = { Minutes = 15, Min = 2500 },
@@ -450,6 +566,10 @@ end
 Config.AwardById = {} :: { [string]: Award }
 for _, a in Config.Awards do
 	Config.AwardById[a.Id] = a
+end
+Config.WinterItemById = {} :: { [string]: WinterItem }
+for _, w in Config.WinterShop do
+	Config.WinterItemById[w.Id] = w
 end
 Config.UpgradeById = {} :: { [string]: Upgrade }
 for _, u in Config.Upgrades do
@@ -495,6 +615,8 @@ export type RollContext = {
 	EventMutationChance: number?,
 	MutationMult: number?, -- Mutation Lab
 	ForcedOdds: { { Rarity: string, Chance: number } }?,
+	Season: string?, -- aktives Saison-Event (Winter-Fische möglich)
+	WinterOnly: boolean?, -- Frost Bait: wenn möglich garantiert ein Winter-Fisch
 }
 
 type Rng = () -> number
@@ -521,11 +643,58 @@ function FishLogic.Income(item: Item): number
 	return FishLogic.Value(item) * Config.IncomeRate
 end
 
+------------------------------------------------------------------------
+-- Saison-Event
+------------------------------------------------------------------------
+function FishLogic.SeasonActive(now: number): boolean
+	return now >= Config.Season.Starts and now < Config.Season.Ends
+end
+
+-- Aktive Saison-Id oder nil
+function FishLogic.ActiveSeason(now: number): string?
+	return if FishLogic.SeasonActive(now) then Config.Season.Id else nil
+end
+
+-- Tür des Adventskalenders offen? (Tür 1 am ersten Tag, danach jeden Tag eine mehr)
+function FishLogic.CalendarOpen(door: number, now: number): boolean
+	if not FishLogic.SeasonActive(now) or door < 1 or door > #Config.Calendar then
+		return false
+	end
+	return now >= Config.Season.Starts + (door - 1) * 86400
+end
+
+-- Sekunden bis zur nächsten Kalendertür (nil = keine mehr)
+function FishLogic.NextDoorIn(now: number): number?
+	for door = 1, #Config.Calendar do
+		local at = Config.Season.Starts + (door - 1) * 86400
+		if at > now then
+			return if at < Config.Season.Ends then at - now else nil
+		end
+	end
+	return nil
+end
+
+-- Schneeflocken für einen Fang. mult = Event * Gamepass
+function FishLogic.SnowflakesFor(item: Item, mult: number): number
+	local def = Config.FishById[item.Id]
+	if not def then
+		return 0
+	end
+	local n = Config.Season.Snowflakes[Config.RarityRank[def.Rarity]] or 1
+	if def.Season then
+		n *= Config.Season.WinterFishBonus
+	end
+	if item.M == "Frozen" then
+		n *= Config.Season.FrozenBonus
+	end
+	return math.floor(n * mult + 0.5)
+end
+
 -- Gewichtete Seltenheits-Tabelle für eine Zone und ein Glück
 function FishLogic.RarityWeights(zoneId: string, luck: number): { { Rarity: string, Weight: number } }
 	local available: { [string]: boolean } = {}
 	for _, f in Config.Fish do
-		if table.find(f.Zones, zoneId) then
+		if not f.Season and table.find(f.Zones, zoneId) then
 			available[f.Rarity] = true
 		end
 	end
@@ -567,10 +736,11 @@ local function pickWeighted(entries: { { Rarity: string, Weight: number } }, rng
 	return entries[#entries].Rarity
 end
 
-local function fishOfRarity(rarity: string, zoneId: string?): { Config.FishDef }
+-- season = nil: normale Fische, sonst nur Fische dieser Saison
+local function fishOfRarity(rarity: string, zoneId: string?, season: string?): { Config.FishDef }
 	local list = {}
 	for _, f in Config.Fish do
-		if f.Rarity == rarity and (zoneId == nil or table.find(f.Zones, zoneId)) then
+		if f.Rarity == rarity and f.Season == season and (zoneId == nil or table.find(f.Zones, zoneId)) then
 			table.insert(list, f)
 		end
 	end
@@ -581,6 +751,7 @@ end
 function FishLogic.Roll(ctx: RollContext, rng: Rng): (string, number, string)
 	local rarity: string
 	local pool: { Config.FishDef }
+	local zoneFilter: string? = ctx.Zone
 	if ctx.ForcedOdds then
 		local entries = {}
 		for _, o in ctx.ForcedOdds do
@@ -588,10 +759,18 @@ function FishLogic.Roll(ctx: RollContext, rng: Rng): (string, number, string)
 		end
 		rarity = pickWeighted(entries, rng)
 		-- Mystery Bait darf jeden Fisch dieser Seltenheit geben, egal welche Zone
+		zoneFilter = nil
 		pool = fishOfRarity(rarity, nil)
 	else
 		rarity = pickWeighted(FishLogic.RarityWeights(ctx.Zone, ctx.Luck), rng)
 		pool = fishOfRarity(rarity, ctx.Zone)
+	end
+	-- Saison: ein Teil der Fänge wird zum Winter-Fisch derselben Seltenheit
+	if ctx.Season then
+		local seasonal = fishOfRarity(rarity, zoneFilter, ctx.Season)
+		if #seasonal > 0 and (ctx.WinterOnly or rng() < Config.Season.WinterShare) then
+			pool = seasonal
+		end
 	end
 	if #pool == 0 then
 		pool = fishOfRarity("Common", nil)
@@ -621,6 +800,22 @@ function FishLogic.Roll(ctx: RollContext, rng: Rng): (string, number, string)
 		end
 	end
 	return def.Id, weight, mutation
+end
+
+-- Holiday Gift (Robux): Winter-Fisch nach Config.HolidayGiftOdds, egal welche Zone
+function FishLogic.RollGift(rng: Rng): (string, number)
+	local entries = {}
+	for _, o in Config.HolidayGiftOdds do
+		table.insert(entries, { Rarity = o.Rarity, Weight = o.Chance })
+	end
+	local rarity = pickWeighted(entries, rng)
+	local pool = fishOfRarity(rarity, nil, Config.Season.Id)
+	if #pool == 0 then
+		pool = fishOfRarity("Rare", nil, Config.Season.Id)
+	end
+	local def = pool[math.clamp(math.floor(rng() * #pool) + 1, 1, #pool)]
+	local weight = def.MinW + (def.MaxW - def.MinW) * rng() ^ 2
+	return def.Id, math.floor(weight * 10 + 0.5) / 10
 end
 
 -- Bisschen Schwierigkeit fürs Minispiel
@@ -687,9 +882,10 @@ function FishLogic.AwardProgress(data: any, award: Config.Award): number
 		return FishLogic.TotalUpgrades(data.Upgrades)
 	end
 	local n = 0
-	if award.Stat == "Species" then
+	if award.Stat == "Species" or award.Stat == "Winter" then
+		local winter = award.Stat == "Winter"
 		for _, def in Config.Fish do
-			if data.Index[def.Id] then
+			if data.Index[def.Id] and (def.Season ~= nil) == winter then
 				n += 1
 			end
 		end
@@ -1260,6 +1456,7 @@ return {
 		LuckyAngler = 0,
 		BigAquarium = 0,
 		MythicRod = 0,
+		SnowCollector = 0,
 	},
 	DevProducts = {
 		CashSmall = 0,
@@ -1268,6 +1465,10 @@ return {
 		ServerLuck = 0,
 		PersonalLuck = 0,
 		MysteryBait = 0,
+		HolidayGift = 0,
+		SnowflakePack = 0,
+		BlizzardTotem = 0,
+		HolidayBundle = 0,
 	},
 }
 ]]></string>
@@ -1959,6 +2160,9 @@ export type Profile = {
 	FishBest: { [string]: number }, -- schwerster Fang pro Fischart
 	Awards: { [string]: boolean }, -- abgeholte Auszeichnungen
 	Upgrades: { [string]: number }, -- Stufen des Basis-Ausbaus
+	Snowflakes: number, -- Winter-Währung
+	FrostBait: number, -- nächster Fang = Winter-Fisch
+	Calendar: { [string]: boolean }, -- abgeholte Kalendertüren ("Winter_1" ...)
 	NoSave: boolean?,
 }
 
@@ -2007,6 +2211,9 @@ local function newProfile(): Profile
 		FishBest = {},
 		Awards = {},
 		Upgrades = {},
+		Snowflakes = 0,
+		FrostBait = 0,
+		Calendar = {},
 	}
 end
 
@@ -2046,6 +2253,8 @@ local NUMBER_FIELDS = {
 	"NextUid",
 	"Steals",
 	"PlaySeconds",
+	"Snowflakes",
+	"FrostBait",
 }
 
 local function reconcile(saved: any): Profile
@@ -2065,7 +2274,7 @@ local function reconcile(saved: any): Profile
 	if type(saved.Rod) == "string" and Config.RodById[saved.Rod] then
 		p.Rod = saved.Rod
 	end
-	for _, field in { "Rods", "Index", "Codes", "Awards" } do
+	for _, field in { "Rods", "Index", "Codes", "Awards", "Calendar" } do
 		if type(saved[field]) == "table" then
 			for k, v in saved[field] do
 				if type(k) == "string" and v == true then
@@ -2086,7 +2295,8 @@ local function reconcile(saved: any): Profile
 	if type(saved.Bag) == "table" then
 		for _, raw in saved.Bag do
 			local item = validItem(raw)
-			if item and #p.Bag < Config.BagSize then
+			-- +20 Puffer: Robux-Geschenke dürfen die Tasche überfüllen und gehen nie verloren
+			if item and #p.Bag < Config.BagSize + 20 then
 				table.insert(p.Bag, item)
 			end
 		end
@@ -2233,13 +2443,14 @@ return Data
         <Properties>
           <string name="Name">EventService</string>
           <string name="Source"><![CDATA[--!strict
--- Automatische Server-Events (Lucky Tide, Golden Hour), damit Spieler bleiben.
+-- Automatische Server-Events (Lucky Tide, Golden Hour, im Winter Blizzard), damit Spieler bleiben.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
 local Remotes = require(script.Parent.Remotes)
 local State = require(script.Parent.State)
 
@@ -2251,35 +2462,75 @@ local function markAll()
 	end
 end
 
+-- Events, die gerade laufen dürfen (Saison-Events nur während ihrer Saison)
+local function available(): { Config.GameEvent }
+	local season = FishLogic.ActiveSeason(os.time())
+	local list = {}
+	for _, e in Config.Events.List do
+		if e.Season == nil or e.Season == season then
+			table.insert(list, e)
+		end
+	end
+	return list
+end
+
 function EventService.Start(eventId: string, duration: number)
 	for _, e in Config.Events.List do
 		if e.Id == eventId then
 			Workspace:SetAttribute("EventId", e.Id)
 			Workspace:SetAttribute("EventEnds", os.time() + duration)
-			Remotes.NotifyAll("🌊 " .. e.Name .. " has started! " .. e.Luck .. "x luck + " .. e.Mutation .. " fish!", e.Color)
+			local extra = if e.Snowflakes then " + " .. e.Snowflakes .. "x Snowflakes" else ""
+			Remotes.NotifyAll((e.Icon or "🌊") .. " " .. e.Name .. " has started! " .. e.Luck .. "x luck + " .. e.Mutation .. " fish" .. extra .. "!", e.Color)
 			markAll()
 			return
 		end
 	end
 end
 
+local function eventEnds(): number
+	local ends = Workspace:GetAttribute("EventEnds")
+	return if type(ends) == "number" then ends else 0
+end
+
 function EventService.Init()
 	Workspace:SetAttribute("EventId", "")
 	Workspace:SetAttribute("EventEnds", 0)
 	Workspace:SetAttribute("NextEventAt", os.time() + Config.Events.Interval)
+	-- Planmäßige Events alle 15 Minuten
 	task.spawn(function()
 		local i = 0
 		while true do
 			local nextAt = Workspace:GetAttribute("NextEventAt") :: number
 			task.wait(math.max(1, nextAt - os.time()))
+			-- Läuft noch ein gekauftes Event (Blizzard Totem), erst danach starten
+			while eventEnds() > os.time() do
+				task.wait(eventEnds() - os.time() + 1)
+			end
 			i += 1
-			local e = Config.Events.List[((i - 1) % #Config.Events.List) + 1]
+			local list = available()
+			local e = list[((i - 1) % #list) + 1]
 			EventService.Start(e.Id, Config.Events.Duration)
 			Workspace:SetAttribute("NextEventAt", os.time() + Config.Events.Interval)
-			task.wait(Config.Events.Duration)
-			Workspace:SetAttribute("EventId", "")
-			Remotes.NotifyAll(e.Name .. " is over. Next event in " .. math.floor((Config.Events.Interval - Config.Events.Duration) / 60) .. " min!")
-			markAll()
+		end
+	end)
+	-- Beendet jedes Event (geplant oder gekauft), sobald seine Zeit abgelaufen ist
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local id = Workspace:GetAttribute("EventId")
+			if type(id) == "string" and id ~= "" and eventEnds() <= os.time() then
+				Workspace:SetAttribute("EventId", "")
+				local name = id
+				for _, e in Config.Events.List do
+					if e.Id == id then
+						name = e.Name
+					end
+				end
+				local nextAt = Workspace:GetAttribute("NextEventAt")
+				local minutes = if type(nextAt) == "number" then math.max(1, math.ceil((nextAt - os.time()) / 60)) else 10
+				Remotes.NotifyAll(name .. " is over. Next event in " .. minutes .. " min!")
+				markAll()
+			end
 		end
 	end)
 end
@@ -2307,6 +2558,7 @@ local Data = require(script.Parent.Data)
 local State = require(script.Parent.State)
 local Remotes = require(script.Parent.Remotes)
 local BaseService = require(script.Parent.BaseService)
+local WinterService = require(script.Parent.WinterService)
 
 type Pending = {
 	Token: string,
@@ -2316,6 +2568,7 @@ type Pending = {
 	CastAt: number,
 	BiteDelay: number,
 	UsedBait: boolean,
+	UsedFrost: boolean,
 }
 
 local FishingService = {}
@@ -2368,10 +2621,13 @@ local function cast(player: Player, power: any): any
 	if #profile.Bag >= Config.BagSize then
 		return { Ok = false, Message = "Your bag is full! Sell fish or put them in your aquarium. 🎒" }
 	end
-	-- Abgebrochener Wurf mit Mystery Bait: Köder zurückgeben
+	-- Abgebrochener Wurf mit Köder: Köder zurückgeben
 	local previous = pending[player]
 	if previous and previous.UsedBait then
 		profile.MysteryBait += 1
+	end
+	if previous and previous.UsedFrost then
+		profile.FrostBait += 1
 	end
 	pending[player] = nil
 	local rod = Config.RodById[profile.Rod] or Config.RodById.twig
@@ -2380,6 +2636,9 @@ local function cast(player: Player, power: any): any
 	local luck = State.Luck(player, profile) * zone.Luck
 	local event = State.ActiveEvent()
 	local usedBait = profile.MysteryBait > 0
+	local season = FishLogic.ActiveSeason(os.time())
+	-- Frost Bait wirkt nur im Event (sonst bleibt er für nächstes Jahr liegen)
+	local usedFrost = season ~= nil and profile.FrostBait > 0
 	local fishId, weight, mutation = FishLogic.Roll({
 		Zone = zoneId,
 		Luck = luck,
@@ -2387,9 +2646,15 @@ local function cast(player: Player, power: any): any
 		EventMutationChance = if event then event.MutationChance else nil,
 		MutationMult = 1 + FishLogic.UpgradeBonus(profile.Upgrades, "Lab"),
 		ForcedOdds = if usedBait then Config.MysteryBaitOdds else nil,
+		Season = season,
+		WinterOnly = usedFrost,
 	}, rand)
 	if usedBait then
 		profile.MysteryBait -= 1
+		State.MarkDirty(player)
+	end
+	if usedFrost then
+		profile.FrostBait -= 1
 		State.MarkDirty(player)
 	end
 
@@ -2407,6 +2672,7 @@ local function cast(player: Player, power: any): any
 		CastAt = os.clock(),
 		BiteDelay = biteDelay,
 		UsedBait = usedBait,
+		UsedFrost = usedFrost,
 	}
 	local def = Config.FishById[fishId]
 	return {
@@ -2442,6 +2708,10 @@ local function result(player: Player, token: any, success: any): any
 			profile.MysteryBait += 1 -- Köder nicht verlieren, wenn der Fisch entkommt
 			State.MarkDirty(player)
 		end
+		if p.UsedFrost then
+			profile.FrostBait += 1
+			State.MarkDirty(player)
+		end
 		return { Escaped = true }
 	end
 
@@ -2463,10 +2733,11 @@ local function result(player: Player, token: any, success: any): any
 	profile.FishCount[item.Id] = (profile.FishCount[item.Id] or 0) + 1
 	profile.FishBest[item.Id] = math.max(profile.FishBest[item.Id] or 0, item.W)
 	State.MarkDirty(player)
+	local snowflakes = WinterService.OnCatch(player, item)
 
 	local def = Config.FishById[item.Id]
 	local rank = Config.RarityRank[def.Rarity]
-	if rank >= 5 or item.M == "Rainbow" then
+	if rank >= 5 or item.M == "Rainbow" or (def.Season ~= nil and rank >= 4) then
 		Remotes.BigCatch:FireAllClients(player.DisplayName, FishLogic.DisplayName(item), def.Rarity)
 	end
 	return {
@@ -2475,6 +2746,7 @@ local function result(player: Player, token: any, success: any): any
 		New = isNew,
 		Where = where,
 		ValueText = Format.Cash(FishLogic.Value(item)),
+		Snowflakes = snowflakes,
 	}
 end
 
@@ -2673,6 +2945,7 @@ local MonetizationService = require(script.Parent.MonetizationService)
 local EventService = require(script.Parent.EventService)
 local ProgressService = require(script.Parent.ProgressService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
+local WinterService = require(script.Parent.WinterService)
 
 local map = MapBuilder.Build()
 BaseService.Init(map)
@@ -2683,6 +2956,7 @@ MonetizationService.Init()
 EventService.Init()
 ProgressService.Init()
 LeaderboardService.Init(map.Leaderboards)
+WinterService.Init()
 
 Remotes.TutorialDone.OnServerEvent:Connect(function(player)
 	local profile = Data.Get(player)
@@ -2772,6 +3046,7 @@ local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
 
 local MapBuilder = {}
 
@@ -3170,6 +3445,153 @@ local function stand(name: string, title: string, position: Vector3, color: Colo
 	prompt.Parent = base
 end
 
+------------------------------------------------------------------------
+-- Winter-Look (nur während Config.Season): Schnee, Weihnachtsbaum, Geschenke,
+-- Lichterketten, Schneemänner und Santa's Workshop. Schneefall macht der Client.
+------------------------------------------------------------------------
+local XMAS_COLORS = {
+	Color3.fromRGB(230, 40, 55),
+	Color3.fromRGB(40, 190, 90),
+	Color3.fromRGB(255, 210, 60),
+	Color3.fromRGB(80, 170, 255),
+}
+
+local function giftBox(position: Vector3, size: number, color: Color3, ribbon: Color3, turn: number)
+	local cf = CFrame.new(position + Vector3.new(0, size / 2, 0)) * CFrame.Angles(0, turn, 0)
+	part({ Name = "Gift", Size = Vector3.one * size, CFrame = cf, Color = color, Material = Enum.Material.SmoothPlastic })
+	part({ Name = "Ribbon", Size = Vector3.new(size + 0.1, size + 0.1, size * 0.18), CFrame = cf, Color = ribbon, Material = Enum.Material.Fabric, CanCollide = false })
+	part({ Name = "Ribbon", Size = Vector3.new(size * 0.18, size + 0.1, size + 0.1), CFrame = cf, Color = ribbon, Material = Enum.Material.Fabric, CanCollide = false })
+	part({ Name = "Bow", Shape = Enum.PartType.Ball, Size = Vector3.one * size * 0.35, CFrame = cf * CFrame.new(0, size / 2 + 0.1, 0), Color = ribbon, Material = Enum.Material.Fabric, CanCollide = false })
+end
+
+local function xmasTree(position: Vector3, scale: number)
+	local rng = Random.new(1225)
+	part({ Name = "XmasTrunk", Size = Vector3.new(2.4, 6, 2.4) * scale, CFrame = CFrame.new(position + Vector3.new(0, 3 * scale, 0)), Color = Color3.fromRGB(95, 60, 40), Material = Enum.Material.Wood })
+	local layers = { 20, 16.5, 13, 9.5, 6 }
+	for i, width in layers do
+		local y = (4 + i * 4.2) * scale
+		part({
+			Name = "XmasNeedles",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(4.6, width, width) * scale,
+			CFrame = CFrame.new(position + Vector3.new(0, y, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(30, 105 + i * 7, 60),
+			Material = Enum.Material.LeafyGrass,
+			CanCollide = false,
+		})
+		-- Kugeln rund um die Schicht
+		local count = math.floor(width * 0.9)
+		for k = 1, count do
+			local a = (k / count) * math.pi * 2 + i
+			local r = width / 2 * scale
+			part({
+				Name = "Ornament",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * 1.1 * scale,
+				CFrame = CFrame.new(position + Vector3.new(math.cos(a) * r, y - 1.6 * scale, math.sin(a) * r)),
+				Color = XMAS_COLORS[rng:NextInteger(1, #XMAS_COLORS)],
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CastShadow = false,
+			})
+		end
+	end
+	local star = part({
+		Name = "XmasStar",
+		Size = Vector3.new(0.6, 3.2, 3.2) * scale,
+		CFrame = CFrame.new(position + Vector3.new(0, (4 + #layers * 4.2 + 3.5) * scale, 0)) * CFrame.Angles(math.rad(45), 0, 0),
+		Color = Color3.fromRGB(255, 225, 80),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 220, 120)
+	light.Range = 30
+	light.Brightness = 2
+	light.Parent = star
+	-- Geschenke unter dem Baum
+	for k = 1, 8 do
+		local a = k / 8 * math.pi * 2
+		local spot = position + Vector3.new(math.cos(a) * 9, 0.5, math.sin(a) * 9) * scale
+		giftBox(spot, rng:NextNumber(1.8, 3.2), XMAS_COLORS[(k % #XMAS_COLORS) + 1], Color3.fromRGB(250, 250, 250), a)
+	end
+end
+
+local function snowman(position: Vector3, turn: number)
+	local white = Color3.fromRGB(248, 250, 255)
+	for _, b in { { 0, 4.4 }, { 3.6, 3.2 }, { 6.3, 2.3 } } do
+		part({ Name = "Snowman", Shape = Enum.PartType.Ball, Size = Vector3.one * b[2], CFrame = CFrame.new(position + Vector3.new(0, b[1] + b[2] / 2 - 0.3, 0)), Color = white, Material = Enum.Material.Snow })
+	end
+	local head = CFrame.new(position + Vector3.new(0, 7.4, 0)) * CFrame.Angles(0, turn, 0)
+	part({ Name = "Carrot", Size = Vector3.new(0.35, 0.35, 1.4), CFrame = head * CFrame.new(0, 0, -1.4), Color = Color3.fromRGB(255, 130, 30), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+	part({ Name = "HatBrim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, 2.6, 2.6), CFrame = head * CFrame.new(0, 0.95, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(25, 25, 30), CanCollide = false })
+	part({ Name = "Hat", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, 1.7, 1.7), CFrame = head * CFrame.new(0, 1.8, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(25, 25, 30), CanCollide = false })
+	part({ Name = "Scarf", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 2.7, 2.7), CFrame = CFrame.new(position + Vector3.new(0, 5.25, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(220, 30, 45), Material = Enum.Material.Fabric, CanCollide = false })
+end
+
+local function winterize(plazaX: number)
+	-- Licht: kühler, etwas tiefere Sonne
+	Lighting.ClockTime = 15.6
+	Lighting.ColorShift_Top = Color3.fromRGB(10, 18, 35)
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmosphere then
+		atmosphere.Color = Color3.fromRGB(225, 235, 255)
+		atmosphere.Decay = Color3.fromRGB(150, 175, 215)
+		atmosphere.Density = 0.3
+	end
+	Workspace.Terrain.WaterColor = Color3.fromRGB(35, 105, 150)
+
+	-- Wiese wird Schnee, Blätter bekommen Raureif, Blumen verschwinden, Seerosen werden Eisschollen
+	for _, d in mapFolder:GetDescendants() do
+		if d:IsA("BasePart") then
+			if d.Material == Enum.Material.Grass then
+				d.Material = Enum.Material.Snow
+				d.Color = Color3.fromRGB(236, 241, 250)
+			elseif d.Name == "Leaves" or d.Name == "Needles" or d.Name == "Bush" then
+				d.Color = d.Color:Lerp(Color3.fromRGB(235, 245, 255), 0.35)
+			elseif d.Name == "Flower" or d.Name == "Stem" then
+				d:Destroy()
+			elseif d.Name == "LilyPad" then
+				d.Color = Color3.fromRGB(215, 238, 252)
+				d.Material = Enum.Material.Ice
+			end
+		end
+	end
+
+	-- Lichterketten an der Wasserkante beider Uferwege
+	for _, side in { -1, 1 } do
+		local k = 0
+		for x = -LAKE_X - 20, LAKE_X + 20, 7 do
+			k += 1
+			part({
+				Name = "XmasLight",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * 0.8,
+				CFrame = CFrame.new(x, 1.1, side * (LAKE_Z + 0.6)),
+				Color = XMAS_COLORS[(k % #XMAS_COLORS) + 1],
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			})
+		end
+	end
+
+	-- Weihnachtsbaum mitten auf dem Spawn-Platz (nur der Stamm ist fest)
+	xmasTree(Vector3.new(plazaX + 6, 0.5, 0), 1)
+	snowman(Vector3.new(plazaX + 30, 0.5, -10), math.rad(-90))
+	snowman(Vector3.new(plazaX + 30, 0.5, 10), math.rad(-90))
+	for _, x in { -120, 0, 120 } do
+		-- hinter den Basen (die reichen bis z = ±150)
+		snowman(Vector3.new(x, 0, 158), math.rad(180))
+		snowman(Vector3.new(x + 40, 0, -158), 0)
+	end
+	-- Geschenkestapel neben den Ständen
+	giftBox(Vector3.new(plazaX + 26, 0.5, -30), 2.5, XMAS_COLORS[1], XMAS_COLORS[3], 0.3)
+	giftBox(Vector3.new(plazaX + 26, 0.5, 30), 2.5, XMAS_COLORS[2], XMAS_COLORS[1], 0.6)
+	giftBox(Vector3.new(plazaX - 10, 0.5, 30), 2, XMAS_COLORS[4], XMAS_COLORS[3], 0.1)
+end
+
 function MapBuilder.Build(): MapInfo
 	for i = 1, Config.PlotCount do
 		pcall(function()
@@ -3283,6 +3705,10 @@ function MapBuilder.Build(): MapInfo
 		end
 	end
 	decorate(plazaX)
+	if FishLogic.SeasonActive(os.time()) then
+		winterize(plazaX)
+		stand("Workshop", "🎅 SANTA'S WORKSHOP", Vector3.new(plazaX - 22, 0.5, 24), Color3.fromRGB(230, 40, 55), "Winter", "Open")
+	end
 
 	return { Plots = plots, Leaderboards = boards }
 end
@@ -3309,6 +3735,8 @@ local State = require(script.Parent.State)
 local Remotes = require(script.Parent.Remotes)
 local BaseService = require(script.Parent.BaseService)
 local ShopService = require(script.Parent.ShopService)
+local RewardService = require(script.Parent.RewardService)
+local WinterService = require(script.Parent.WinterService)
 
 local MonetizationService = {}
 
@@ -3393,6 +3821,20 @@ local function grantProduct(player: Player, key: string): boolean
 		profile.MysteryBait += 1
 		State.MarkDirty(player)
 		Remotes.NotifyPlayer(player, "🎁 Mystery Bait added – your next catch is Epic or better!", GOLD)
+		return true
+	elseif key == "HolidayGift" then
+		return WinterService.GiveGift(player)
+	elseif key == "SnowflakePack" then
+		profile.Snowflakes += Config.Season.SnowflakePack
+		State.MarkDirty(player)
+		Remotes.NotifyPlayer(player, "❄️ +" .. Config.Season.SnowflakePack .. " Snowflakes – thanks for your support!", GOLD)
+		return true
+	elseif key == "BlizzardTotem" then
+		WinterService.StartBlizzard(player)
+		return true
+	elseif key == "HolidayBundle" then
+		local text = RewardService.Grant(player, Config.HolidayBundle, false)
+		Remotes.NotifyPlayer(player, "🎄 Holiday Bundle: " .. text .. " – Merry Fishmas!", GOLD)
 		return true
 	end
 	return false
@@ -3564,6 +4006,8 @@ local Remotes = {
 	ClaimAward = func("ClaimAward"), -- (awardId) -> ok, message
 	BuyUpgrade = func("BuyUpgrade"), -- (upgradeId) -> ok, message
 	TutorialDone = event("TutorialDone"),
+	ClaimCalendar = func("ClaimCalendar"), -- (door) -> ok, message
+	WinterBuy = func("WinterBuy"), -- (itemId) -> ok, message
 }
 
 folder.Parent = ReplicatedStorage
@@ -3606,7 +4050,7 @@ pcall(function()
 	referralStore = DataStoreService:GetDataStore(Config.DataStoreName .. "_Referrals")
 end)
 
-export type Reward = { Cash: number?, Rod: string?, LuckMinutes: number?, MysteryBait: number? }
+export type Reward = Config.Reward
 
 -- Gibt eine Belohnung und liefert einen kurzen Text dazu
 function RewardService.Grant(player: Player, reward: Reward, scaleCash: boolean?): string
@@ -3639,6 +4083,14 @@ function RewardService.Grant(player: Player, reward: Reward, scaleCash: boolean?
 	if reward.MysteryBait then
 		profile.MysteryBait += reward.MysteryBait
 		table.insert(parts, reward.MysteryBait .. "x Mystery Bait")
+	end
+	if reward.Snowflakes then
+		profile.Snowflakes += reward.Snowflakes
+		table.insert(parts, reward.Snowflakes .. " ❄️ Snowflakes")
+	end
+	if reward.FrostBait then
+		profile.FrostBait += reward.FrostBait
+		table.insert(parts, reward.FrostBait .. "x 🧊 Frost Bait")
 	end
 	State.MarkDirty(player)
 	return table.concat(parts, " + ")
@@ -4301,6 +4753,9 @@ function State.Snapshot(player: Player): any
 		FishBest = profile.FishBest,
 		Awards = profile.Awards,
 		Upgrades = profile.Upgrades,
+		Snowflakes = profile.Snowflakes,
+		FrostBait = profile.FrostBait,
+		Calendar = profile.Calendar,
 	}
 end
 
@@ -4328,27 +4783,177 @@ return State
 ]]></string>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="24">
+        <Properties>
+          <string name="Name">WinterService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Weihnachts-Event "Frozen Holidays": Schneeflocken pro Fang, Adventskalender,
+-- Schneeflocken-Shop, Holiday Gift (Robux) und Blizzard Totem (Robux).
+-- Alles ist an Config.Season gebunden und schaltet sich nach dem Event von selbst ab.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
+local Data = require(script.Parent.Data)
+local State = require(script.Parent.State)
+local Remotes = require(script.Parent.Remotes)
+local RewardService = require(script.Parent.RewardService)
+local EventService = require(script.Parent.EventService)
+
+local WinterService = {}
+
+local ICE = Color3.fromRGB(170, 230, 255)
+local rng = Random.new()
+
+function WinterService.Active(): boolean
+	return FishLogic.SeasonActive(os.time())
+end
+
+-- Schneeflocken-Multiplikator aus Blizzard und Gamepass
+local function snowMult(player: Player): number
+	local mult = 1
+	local event = State.ActiveEvent()
+	if event and event.Snowflakes then
+		mult *= event.Snowflakes
+	end
+	if State.HasPass(player, "SnowCollector") then
+		mult *= 2
+	end
+	return mult
+end
+
+-- Wird nach jedem Fang aufgerufen. Gibt die erhaltenen Schneeflocken zurück.
+function WinterService.OnCatch(player: Player, item: FishLogic.Item): number
+	local profile = Data.Get(player)
+	if not profile or not WinterService.Active() then
+		return 0
+	end
+	local amount = FishLogic.SnowflakesFor(item, snowMult(player))
+	profile.Snowflakes += amount
+	State.MarkDirty(player)
+	return amount
+end
+
+local function claimCalendar(player: Player, door: any): (boolean, string)
+	local profile = Data.Get(player)
+	if not profile or type(door) ~= "number" or door % 1 ~= 0 then
+		return false, "Invalid"
+	end
+	local reward = Config.Calendar[door]
+	if not reward then
+		return false, "Invalid"
+	end
+	local key = Config.Season.Id .. "_" .. door
+	if profile.Calendar[key] then
+		return false, "Already opened"
+	end
+	if not FishLogic.CalendarOpen(door, os.time()) then
+		return false, "This door opens on day " .. door .. " ❄️"
+	end
+	profile.Calendar[key] = true
+	local text = RewardService.Grant(player, reward, true)
+	return true, "🎄 Door " .. door .. ": " .. text
+end
+
+local function buy(player: Player, itemId: any): (boolean, string)
+	local profile = Data.Get(player)
+	if not profile or type(itemId) ~= "string" then
+		return false, "Invalid"
+	end
+	if not WinterService.Active() then
+		return false, "The winter event is over ❄️"
+	end
+	local item = Config.WinterItemById[itemId]
+	if not item then
+		return false, "Invalid"
+	end
+	if item.Once and item.Reward.Rod and profile.Rods[item.Reward.Rod] then
+		return false, "You already own this"
+	end
+	if profile.Snowflakes < item.Cost then
+		return false, "Not enough Snowflakes ❄️ – catch more fish!"
+	end
+	profile.Snowflakes -= item.Cost
+	local text = RewardService.Grant(player, item.Reward, true)
+	return true, "❄️ Bought: " .. text
+end
+
+-- Holiday Gift (Robux): Winter-Fisch direkt in die Tasche. Darf die Tasche überfüllen,
+-- damit ein bezahlter Fisch nie verloren geht.
+function WinterService.GiveGift(player: Player): boolean
+	local profile = Data.Get(player)
+	if not profile then
+		return false
+	end
+	local fishId, weight = FishLogic.RollGift(function()
+		return rng:NextNumber()
+	end)
+	local item: FishLogic.Item = { Uid = Data.NewUid(profile), Id = fishId, W = weight, M = "", Fav = false }
+	table.insert(profile.Bag, item)
+	profile.Index[fishId] = true
+	profile.FishCount[fishId] = (profile.FishCount[fishId] or 0) + 1
+	profile.FishBest[fishId] = math.max(profile.FishBest[fishId] or 0, weight)
+	State.MarkDirty(player)
+	local def = Config.FishById[fishId]
+	Remotes.NotifyPlayer(player, "🎁 Your Holiday Gift: " .. def.Rarity .. " " .. def.Name .. "! It's in your bag.", ICE)
+	if Config.RarityRank[def.Rarity] >= 5 then
+		Remotes.BigCatch:FireAllClients(player.DisplayName, def.Name, def.Rarity)
+	end
+	return true
+end
+
+-- Blizzard Totem (Robux): Blizzard für alle im Server, sofort
+function WinterService.StartBlizzard(player: Player)
+	EventService.Start("Blizzard", Config.Season.BlizzardMinutes * 60)
+	Remotes.NotifyAll("🌨️ " .. player.DisplayName .. " summoned a BLIZZARD for everyone!", ICE)
+end
+
+function WinterService.Init()
+	Remotes.ClaimCalendar.OnServerInvoke = claimCalendar
+	Remotes.WinterBuy.OnServerInvoke = buy
+	-- Neue Kalendertür: alle im Server erinnern
+	task.spawn(function()
+		while true do
+			local wait = FishLogic.NextDoorIn(os.time())
+			if not wait then
+				return
+			end
+			task.wait(wait + 1)
+			Remotes.NotifyAll("🎄 A new calendar door is open! Check the ❄️ Winter menu.", ICE)
+			for _, p in Players:GetPlayers() do
+				State.MarkDirty(p)
+			end
+		end
+	end)
+end
+
+return WinterService
+]]></string>
+        </Properties>
+      </Item>
     </Item>
   </Item>
-  <Item class="SoundService" referent="24">
+  <Item class="SoundService" referent="25">
     <Properties>
       <string name="Name">SoundService</string>
       <bool name="RespectFilteringEnabled">true</bool>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="25">
+  <Item class="StarterPlayer" referent="26">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="26">
+    <Item class="StarterPlayerScripts" referent="27">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="27">
+      <Item class="Folder" referent="28">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="ModuleScript" referent="28">
+        <Item class="ModuleScript" referent="29">
           <Properties>
             <string name="Name">FishBook</string>
             <string name="Source"><![CDATA[--!strict
@@ -4444,6 +5049,9 @@ function FishBook.Init(panel: Ui.Panel): (any) -> ()
 			table.insert(places, Config.Zones[zoneId].Name)
 		end
 		local lines = { "📍 " .. table.concat(places, ", ") }
+		if def.Season then
+			table.insert(lines, 1, "❄️ Winter event only – LIMITED")
+		end
 		if known then
 			table.insert(lines, string.format("⚖️ %s-%s kg", Format.Number(def.MinW), Format.Number(def.MaxW)))
 			table.insert(lines, "💰 about " .. Format.Cash(def.Value))
@@ -4505,7 +5113,7 @@ return FishBook
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="29">
+        <Item class="ModuleScript" referent="30">
           <Properties>
             <string name="Name">Fishing</string>
             <string name="Source"><![CDATA[--!strict
@@ -4665,7 +5273,7 @@ local function buildUi(parent: ScreenGui)
 	Ui.stroke(5).Parent = catchCard
 end
 
-local function showCatch(item: FishLogic.Item, valueText: string, isNew: boolean, where: string)
+local function showCatch(item: FishLogic.Item, valueText: string, isNew: boolean, where: string, snowflakes: number?)
 	for _, c in catchCard:GetChildren() do
 		if not c:IsA("UICorner") and not c:IsA("UIStroke") then
 			c:Destroy()
@@ -4694,9 +5302,14 @@ local function showCatch(item: FishLogic.Item, valueText: string, isNew: boolean
 		end
 	end)
 	Ui.label({ Text = (if isNew then "✨ NEW! " else "") .. FishLogic.DisplayName(item), Position = UDim2.fromOffset(10, 165), Size = UDim2.new(1, -20, 0, 34), Parent = catchCard })
-	Ui.label({ Text = def.Rarity, TextColor3 = rarity.Color, Position = UDim2.fromOffset(10, 200), Size = UDim2.new(1, -20, 0, 26), Parent = catchCard })
+	local rarityText = def.Rarity .. (if def.Season then "  ❄️ WINTER" else "")
+	Ui.label({ Text = rarityText, TextColor3 = rarity.Color, Position = UDim2.fromOffset(10, 200), Size = UDim2.new(1, -20, 0, 26), Parent = catchCard })
 	Ui.label({ Text = string.format("%.1f kg  •  %s", item.W, valueText), TextColor3 = Ui.Colors.Sub, Position = UDim2.fromOffset(10, 230), Size = UDim2.new(1, -20, 0, 24), Parent = catchCard })
-	Ui.label({ Text = if where == "bag" then "Added to your 🎒 bag" else "Added to your aquarium", TextColor3 = Ui.Colors.Sub, Position = UDim2.fromOffset(10, 260), Size = UDim2.new(1, -20, 0, 20), Parent = catchCard })
+	local whereText = if where == "bag" then "Added to your 🎒 bag" else "Added to your aquarium"
+	if snowflakes and snowflakes > 0 then
+		whereText ..= "  •  +" .. snowflakes .. " ❄️"
+	end
+	Ui.label({ Text = whereText, TextColor3 = Ui.Colors.Sub, Position = UDim2.fromOffset(10, 260), Size = UDim2.new(1, -20, 0, 20), Parent = catchCard })
 	catchCard.Visible = true
 	local scale = catchCard:FindFirstChildOfClass("UIScale") or Ui.new("UIScale", { Parent = catchCard })
 	scale.Scale = 0.5
@@ -4792,7 +5405,7 @@ local function reel(token: string, difficulty: number, control: number, auto: bo
 	if res.Escaped then
 		notify("💨 The fish got away…", Color3.fromRGB(255, 140, 140))
 	elseif res.Item then
-		showCatch(res.Item, res.ValueText, res.New, res.Where)
+		showCatch(res.Item, res.ValueText, res.New, res.Where, res.Snowflakes)
 	end
 end
 
@@ -5038,7 +5651,7 @@ return Fishing
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="30">
+        <Item class="LocalScript" referent="31">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[--!strict
@@ -5063,6 +5676,7 @@ local Ui = require(script.Parent.Ui)
 local Fishing = require(script.Parent.Fishing)
 local FishBook = require(script.Parent.FishBook)
 local Progress = require(script.Parent.Progress)
+local Winter = require(script.Parent.Winter)
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -5168,7 +5782,7 @@ local cashLabel = Ui.label({ Text = "💰 $0", Size = UDim2.new(1, -20, 0, 34), 
 local incomeLabel = Ui.label({ Text = "+$0/s", Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 34), TextColor3 = C.Sub, Parent = cashPill })
 
 -- Boosts oben links (rechts liegt die Roblox-Spielerliste)
-local boostList = Ui.new("Frame", { Position = UDim2.fromOffset(174, 66), Size = UDim2.fromOffset(155, 200), BackgroundTransparency = 1, Parent = screen })
+local boostList = Ui.new("Frame", { Position = UDim2.fromOffset(174, 66), Size = UDim2.fromOffset(155, 270), BackgroundTransparency = 1, Parent = screen })
 Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = boostList })
 
 local function boostRow(order: number, color: Color3): TextLabel
@@ -5181,6 +5795,8 @@ local potionRow = boostRow(4, Color3.fromRGB(220, 140, 255))
 local baitRow = boostRow(5, C.Pink)
 local friendRow = boostRow(6, Color3.fromRGB(255, 160, 210))
 local nextEventRow = boostRow(7, C.Sub)
+local snowRow = boostRow(8, Color3.fromRGB(170, 230, 255))
+local frostRow = boostRow(9, Color3.fromRGB(120, 200, 255))
 
 ------------------------------------------------------------------------
 -- Panels
@@ -5192,6 +5808,7 @@ local awardsPanel = Ui.panel(screen, "🏆 Awards", C.Gold)
 local basePanel = Ui.panel(screen, "🏠 Base Upgrades", C.Green)
 local rewardsPanel = Ui.panel(screen, "🎁 Rewards", C.Pink)
 local rebirthPanel = Ui.panel(screen, "♻️ Rebirth", Color3.fromRGB(120, 70, 220))
+local winterPanel = Ui.panel(screen, "❄️ Frozen Holidays", Color3.fromRGB(70, 160, 225))
 
 local function call(remoteName: string, ...: any): (boolean, string)
 	local ok, a, b = pcall(function(...)
@@ -5201,6 +5818,33 @@ local function call(remoteName: string, ...: any): (boolean, string)
 		return false, "Something went wrong"
 	end
 	return a == true, tostring(b or "")
+end
+
+-- Weihnachts-Event
+local winter = Winter.Init(winterPanel, notify, call)
+local seasonAtStart = FishLogic.SeasonActive(os.time())
+if seasonAtStart then
+	Winter.StartSnow()
+end
+local winterButton = Ui.button({
+	Text = "❄️ WINTER EVENT",
+	BackgroundColor3 = Color3.fromRGB(70, 160, 225),
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 66),
+	Size = UDim2.fromOffset(200, 30),
+	Visible = seasonAtStart,
+	Parent = screen,
+}, winterPanel.Toggle)
+local winterBadge = Ui.label({ Text = "!", TextColor3 = C.Red, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -10), Size = UDim2.fromOffset(24, 24), Visible = false, Parent = winterButton })
+
+-- Gibt es eine offene, noch nicht abgeholte Kalendertür?
+local function doorReady(state: any, now: number): boolean
+	for door = 1, #Config.Calendar do
+		if FishLogic.CalendarOpen(door, now) and not state.Calendar[Config.Season.Id .. "_" .. door] then
+			return true
+		end
+	end
+	return false
 end
 
 ------------------------------------------------------------------------
@@ -5321,6 +5965,8 @@ local SOURCE_TEXT = {
 	Referral = "💌 Invite " .. Config.Friends.ReferralRodAt .. " friends",
 	GamePass = "💎 Game pass",
 	Award = "🏆 Discover 30 species",
+	Snowflakes = "❄️ Winter Shop",
+	Calendar = "🎄 Calendar day 12",
 }
 
 renderShop = function()
@@ -5355,6 +6001,12 @@ renderShop = function()
 						end
 					elseif rod.Source == "Award" then
 						awardsPanel.Open()
+					elseif rod.Source == "Snowflakes" or rod.Source == "Calendar" then
+						if FishLogic.SeasonActive(serverNow()) then
+							winterPanel.Open()
+						else
+							notify("Only available during the winter event ❄️", C.Sub)
+						end
 					else
 						rewardsPanel.Open()
 					end
@@ -5364,9 +6016,10 @@ renderShop = function()
 	else
 		local order = 0
 		local any = false
+		local season = FishLogic.ActiveSeason(serverNow())
 		for _, pass in Config.GamePasses do
 			local id = Config.ProductIds.GamePasses[pass.Key] or 0
-			if id > 0 then
+			if id > 0 and (pass.Season == nil or pass.Season == season) then
 				any = true
 				order += 1
 				local row = shopRow(order, pass.Icon .. " " .. pass.Name, pass.Description, C.Gold)
@@ -5381,7 +6034,7 @@ renderShop = function()
 		end
 		for _, product in Config.DevProducts do
 			local id = Config.ProductIds.DevProducts[product.Key] or 0
-			if id > 0 then
+			if id > 0 and (product.Season == nil or product.Season == season) then
 				any = true
 				order += 1
 				local subtitle = product.Description
@@ -5391,6 +6044,12 @@ renderShop = function()
 						table.insert(parts, string.format("%s %.1f%%", o.Rarity, o.Chance * 100))
 					end
 					subtitle = "Odds: " .. table.concat(parts, " • ")
+				elseif product.Key == "HolidayGift" then
+					local parts = {}
+					for _, o in Config.HolidayGiftOdds do
+						table.insert(parts, string.format("%s %.1f%%", o.Rarity, o.Chance * 100))
+					end
+					subtitle = "Winter fish odds: " .. table.concat(parts, " • ")
 				end
 				local row = shopRow(order, product.Icon .. " " .. product.Name, subtitle, C.Pink)
 				rowButton(row, "R$ " .. product.Price, C.Green, function()
@@ -5434,6 +6093,12 @@ local function rewardText(r: any): string
 	end
 	if r.Rod then
 		table.insert(parts, Config.RodById[r.Rod].Name)
+	end
+	if r.Snowflakes then
+		table.insert(parts, r.Snowflakes .. " ❄️")
+	end
+	if r.FrostBait then
+		table.insert(parts, r.FrostBait .. "x 🧊 Frost Bait")
 	end
 	return table.concat(parts, " + ")
 end
@@ -5641,7 +6306,7 @@ local function layoutHud()
 	local margin = (width - math.clamp(width * 0.62, 320, 760)) / 2
 	local barRight = sideBar.Position.X.Offset + sideBar.Size.X.Offset + 14
 	local shift = math.clamp(barRight - margin, 0, math.max(0, margin - 8))
-	for _, panel in { bagPanel, shopPanel, indexPanel, rewardsPanel, awardsPanel, basePanel, rebirthPanel } do
+	for _, panel in { bagPanel, shopPanel, indexPanel, rewardsPanel, awardsPanel, basePanel, rebirthPanel, winterPanel } do
 		panel.Frame.Position = UDim2.new(0.5, shift, 0.52, 0)
 	end
 end
@@ -5682,6 +6347,10 @@ end)
 rebirthPanel.OnOpen.Event:Connect(renderRebirth)
 awardsPanel.OnOpen.Event:Connect(renderAwards)
 basePanel.OnOpen.Event:Connect(renderUpgrades)
+winterPanel.OnOpen.Event:Connect(function()
+	winter.Render(S)
+	winter.Tick(serverNow())
+end)
 
 -- Tasten: PC-Buchstaben und Controller-Steuerkreuz öffnen Fenster, B-Knopf schließt
 local panelKeys = {
@@ -5692,6 +6361,7 @@ local panelKeys = {
 	[Enum.KeyCode.T] = rebirthPanel,
 	[Enum.KeyCode.G] = awardsPanel,
 	[Enum.KeyCode.H] = basePanel,
+	[Enum.KeyCode.X] = winterPanel,
 	[Enum.KeyCode.DPadLeft] = bagPanel,
 	[Enum.KeyCode.DPadUp] = shopPanel,
 	[Enum.KeyCode.DPadRight] = rewardsPanel,
@@ -5710,7 +6380,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 end)
 
 -- Stände auf der Karte öffnen Fenster
-local panelByKey = { Shop = shopPanel, Bag = bagPanel, Rewards = rewardsPanel }
+local panelByKey = { Shop = shopPanel, Bag = bagPanel, Rewards = rewardsPanel, Winter = winterPanel }
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	local key = prompt:GetAttribute("OpensUi")
 	if type(key) == "string" and panelByKey[key] then
@@ -5841,6 +6511,9 @@ stateChanged.Event:Connect(function()
 	if shopPanel.IsOpen() then
 		renderShop()
 	end
+	if winterPanel.IsOpen() then
+		winter.Render(S)
+	end
 	if not S.TutorialDone then
 		runTutorial()
 	end
@@ -5858,13 +6531,15 @@ task.spawn(function()
 			local eventEnds = Workspace:GetAttribute("EventEnds")
 			if type(eventId) == "string" and eventId ~= "" and type(eventEnds) == "number" and eventEnds > now then
 				local name = eventId
+				local icon = "🌊"
 				for _, e in Config.Events.List do
 					if e.Id == eventId then
 						name = e.Name
+						icon = e.Icon or icon
 						eventRow.TextColor3 = e.Color
 					end
 				end
-				eventRow.Text = "🌊 " .. name .. " " .. Format.Time(eventEnds - now)
+				eventRow.Text = icon .. " " .. name .. " " .. Format.Time(eventEnds - now)
 				eventRow.Visible = true
 				nextEventRow.Visible = false
 			else
@@ -5889,6 +6564,16 @@ task.spawn(function()
 			friendRow.Visible = S.FriendBoost > 0
 			friendRow.Text = string.format("👫 Friends +%d%%", math.floor(S.FriendBoost * 100 + 0.5))
 			rewardsBadge.Visible = updateRewardTimers()
+			local seasonOn = FishLogic.SeasonActive(now)
+			winterButton.Visible = seasonOn
+			winterBadge.Visible = seasonOn and doorReady(S, now)
+			snowRow.Visible = seasonOn
+			snowRow.Text = "❄️ " .. Format.Number(S.Snowflakes) .. " Snowflakes"
+			frostRow.Visible = seasonOn and S.FrostBait > 0
+			frostRow.Text = "🧊 Frost Bait x" .. S.FrostBait
+			if winterPanel.IsOpen() then
+				winter.Tick(now)
+			end
 		end
 	end
 end)
@@ -5897,7 +6582,7 @@ Fishing.Init(screen, notify)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="31">
+        <Item class="ModuleScript" referent="32">
           <Properties>
             <string name="Name">Progress</string>
             <string name="Source"><![CDATA[--!strict
@@ -6040,7 +6725,7 @@ return Progress
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="32">
+        <Item class="ModuleScript" referent="33">
           <Properties>
             <string name="Name">Ui</string>
             <string name="Source"><![CDATA[--!strict
@@ -6272,10 +6957,280 @@ return Ui
 ]]></string>
           </Properties>
         </Item>
+        <Item class="ModuleScript" referent="34">
+          <Properties>
+            <string name="Name">Winter</string>
+            <string name="Source"><![CDATA[--!strict
+-- Winter-Menü "Frozen Holidays": Adventskalender, Schneeflocken-Shop, Winter-Fische, Holiday-Angebote.
+-- Dazu Schneefall um die Kamera (nur während Config.Season).
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local MarketplaceService = game:GetService("MarketplaceService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
+local Ui = require(script.Parent.Ui)
+
+local Winter = {}
+
+local C = Ui.Colors
+local ICE = Color3.fromRGB(150, 220, 255)
+local DARK = Color3.fromRGB(25, 28, 40)
+
+export type Api = {
+	Render: (state: any) -> (),
+	Tick: (now: number) -> (),
+}
+
+-- "3d 4h", "5h 12m" oder "4:05"
+function Winter.Countdown(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	local d = seconds // 86400
+	local h = (seconds % 86400) // 3600
+	local m = (seconds % 3600) // 60
+	if d > 0 then
+		return string.format("%dd %dh", d, h)
+	elseif h > 0 then
+		return string.format("%dh %dm", h, m)
+	end
+	return Format.Time(seconds)
+end
+
+function Winter.RewardText(r: any, rebirths: number): string
+	local parts = {}
+	if r.Cash then
+		table.insert(parts, Format.Cash(r.Cash * (1 + rebirths)))
+	end
+	if r.Snowflakes then
+		table.insert(parts, r.Snowflakes .. " ❄️")
+	end
+	if r.FrostBait then
+		table.insert(parts, r.FrostBait .. "x 🧊 Frost Bait")
+	end
+	if r.LuckMinutes then
+		table.insert(parts, Config.Luck.PersonalPotion .. "x Luck " .. r.LuckMinutes .. "m")
+	end
+	if r.MysteryBait then
+		table.insert(parts, r.MysteryBait .. "x Mystery Bait")
+	end
+	if r.Rod and Config.RodById[r.Rod] then
+		table.insert(parts, "🎣 " .. Config.RodById[r.Rod].Name)
+	end
+	return table.concat(parts, " + ")
+end
+
+-- Schneefall: unsichtbare Platte über der Kamera mit Partikeln (eingebaute Textur, kein Asset)
+function Winter.StartSnow()
+	local cloud = Instance.new("Part")
+	cloud.Name = "SnowCloud"
+	cloud.Anchored = true
+	cloud.CanCollide = false
+	cloud.CanQuery = false
+	cloud.CanTouch = false
+	cloud.CastShadow = false
+	cloud.Transparency = 1
+	cloud.Size = Vector3.new(140, 1, 140)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	emitter.LightEmission = 0.4
+	emitter.Size = NumberSequence.new(0.35)
+	emitter.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0.1), NumberSequenceKeypoint.new(0.9, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	emitter.Lifetime = NumberRange.new(7, 9)
+	emitter.Rate = 160
+	emitter.Speed = NumberRange.new(4, 7)
+	emitter.SpreadAngle = Vector2.new(15, 15)
+	emitter.EmissionDirection = Enum.NormalId.Bottom
+	emitter.Acceleration = Vector3.new(1.5, 0, 0.5)
+	emitter.RotSpeed = NumberRange.new(-40, 40)
+	emitter.Parent = cloud
+	cloud.Parent = Workspace
+	RunService.RenderStepped:Connect(function()
+		local cam = Workspace.CurrentCamera
+		if cam then
+			local p = cam.CFrame.Position
+			cloud.CFrame = CFrame.new(p.X, p.Y + 45, p.Z)
+		end
+	end)
+end
+
+function Winter.Init(panel: Ui.Panel, notify: (string, Color3?) -> (), call: (string, ...any) -> (boolean, string)): Api
+	local player = Players.LocalPlayer
+	local info = Ui.label({ Text = "", TextColor3 = ICE, Size = UDim2.new(1, 0, 0, 30), Parent = panel.Body })
+	local list = Ui.scroll(panel.Body, { Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 1, -36) })
+	Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
+	Ui.padding(4).Parent = list
+
+	local state: any = nil
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
+	end
+	local function title(text: string)
+		Ui.label({ Text = text, Size = UDim2.new(1, -8, 0, 30), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = nextOrder(), Parent = list })
+	end
+	local function hint(text: string, height: number?)
+		local l = Ui.label({ Text = text, TextColor3 = C.Sub, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -8, 0, height or 24), LayoutOrder = nextOrder(), Parent = list })
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 20, Parent = l })
+	end
+	local function row(name: string, sub: string, color: Color3, buttonText: string, buttonColor: Color3, onClick: () -> ())
+		local r = Ui.new("Frame", { Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = C.PanelLight, LayoutOrder = nextOrder(), Parent = list })
+		Ui.corner(12).Parent = r
+		local stroke = Ui.stroke(3)
+		stroke.Color = color
+		stroke.Parent = r
+		Ui.label({ Text = name, TextColor3 = color, Position = UDim2.fromOffset(12, 4), Size = UDim2.new(0.62, 0, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
+		local s = Ui.label({ Text = sub, TextColor3 = C.Sub, Position = UDim2.fromOffset(12, 34), Size = UDim2.new(0.62, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, Parent = r })
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 18, Parent = s })
+		Ui.button({ Text = buttonText, BackgroundColor3 = buttonColor, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.new(0.32, 0, 0, 46), Parent = r }, onClick)
+	end
+
+	local function render(newState: any)
+		state = newState
+		if not state then
+			return
+		end
+		Ui.clear(list)
+		order = 0
+		local now = os.time() - (state.ClockOffset or 0)
+		local active = FishLogic.SeasonActive(now)
+		if not active then
+			hint("The winter event is over. Thanks for playing – your winter fish and rods stay forever! ❄️", 60)
+			return
+		end
+
+		-- Adventskalender
+		title("🎄 12 Days of Fishmas")
+		hint("A new door opens every day. Missed one? You can still open it until the event ends!", 44)
+		local grid = Ui.new("Frame", { Size = UDim2.new(1, -8, 0, 2 * 70 + 8), BackgroundTransparency = 1, LayoutOrder = nextOrder(), Parent = list })
+		Ui.new("UIGridLayout", { CellSize = UDim2.new(1 / 6, -8, 0, 70), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
+		for door, reward in Config.Calendar do
+			local claimed = state.Calendar[Config.Season.Id .. "_" .. door] == true
+			local open = FishLogic.CalendarOpen(door, now)
+			local label = if claimed then "✅" elseif open then "🎁 " .. door else "🔒 " .. door
+			local color = if claimed then C.Grey elseif open then C.Green else DARK
+			if door == #Config.Calendar and not claimed then
+				label = (if open then "🎣 " else "🔒 ") .. door
+				color = if open then C.Gold else Color3.fromRGB(70, 55, 20)
+			end
+			Ui.button({ Text = label, BackgroundColor3 = color, LayoutOrder = door, Parent = grid }, function()
+				if claimed then
+					notify("Day " .. door .. ": " .. Winter.RewardText(reward, state.Rebirths), C.Sub)
+					return
+				end
+				if not open then
+					notify("Day " .. door .. " (" .. Winter.RewardText(reward, state.Rebirths) .. ") opens later ❄️", C.Sub)
+					return
+				end
+				local ok, msg = call("ClaimCalendar", door)
+				notify(msg, if ok then C.Gold else C.Red)
+			end)
+		end
+		hint("Day 12: exclusive 🎣 " .. Config.RodById.frostbite.Name .. " (4.5x luck)!")
+
+		-- Schneeflocken-Shop
+		title("❄️ Winter Shop")
+		hint("Earn Snowflakes with every catch (rarer = more). Winter fish and Frozen fish give double, BLIZZARD doubles again!", 44)
+		for _, item in Config.WinterShop do
+			local owned = item.Once == true and item.Reward.Rod ~= nil and state.Rods[item.Reward.Rod] == true
+			local canPay = state.Snowflakes >= item.Cost
+			row(item.Icon .. " " .. item.Name, item.Text, ICE, if owned then "✅ Owned" else "❄️ " .. item.Cost, if owned then C.Grey elseif canPay then C.Green else C.Grey, function()
+				if owned then
+					return
+				end
+				local ok, msg = call("WinterBuy", item.Id)
+				notify(msg, if ok then C.Gold else C.Red)
+			end)
+		end
+
+		-- Winter-Fische
+		local found = 0
+		local names = {}
+		for _, def in Config.Fish do
+			if def.Season then
+				local known = state.Index[def.Id] == true
+				if known then
+					found += 1
+				end
+				table.insert(names, if known then def.Name else "???")
+			end
+		end
+		title(string.format("🐟 Winter Fish %d/%d", found, Config.WinterFishCount))
+		hint("Only catchable during the event – after that they're LIMITED. Protect them from thieves! " .. table.concat(names, " • "), 92)
+
+		-- Robux-Angebote
+		local offers = false
+		for _, pass in Config.GamePasses do
+			local id = Config.ProductIds.GamePasses[pass.Key] or 0
+			if pass.Season == Config.Season.Id and id > 0 then
+				if not offers then
+					title("💎 Holiday Offers")
+					offers = true
+				end
+				local owned = state.Passes[pass.Key] == true
+				row(pass.Icon .. " " .. pass.Name, pass.Description, C.Gold, if owned then "✅ Owned" else "R$ " .. pass.Price, if owned then C.Grey else C.Green, function()
+					if not owned then
+						MarketplaceService:PromptGamePassPurchase(player, id)
+					end
+				end)
+			end
+		end
+		for _, product in Config.DevProducts do
+			local id = Config.ProductIds.DevProducts[product.Key] or 0
+			if product.Season == Config.Season.Id and id > 0 then
+				if not offers then
+					title("💎 Holiday Offers")
+					offers = true
+				end
+				local sub = product.Description
+				if product.Key == "HolidayGift" then
+					local parts = {}
+					for _, o in Config.HolidayGiftOdds do
+						table.insert(parts, string.format("%s %.1f%%", o.Rarity, o.Chance * 100))
+					end
+					sub = "Odds: " .. table.concat(parts, " • ")
+				end
+				row(product.Icon .. " " .. product.Name, sub, C.Pink, "R$ " .. product.Price, C.Green, function()
+					MarketplaceService:PromptProductPurchase(player, id)
+				end)
+			end
+		end
+	end
+
+	local function tick(now: number)
+		if not state then
+			return
+		end
+		if FishLogic.SeasonActive(now) then
+			local nextDoor = FishLogic.NextDoorIn(now)
+			info.Text = string.format(
+				"❄️ %s  •  🧊 %d  •  Ends in %s%s",
+				Format.Number(state.Snowflakes),
+				state.FrostBait,
+				Winter.Countdown(Config.Season.Ends - now),
+				if nextDoor then "  •  Next door " .. Winter.Countdown(nextDoor) else ""
+			)
+		else
+			info.Text = "❄️ Winter event over"
+		end
+	end
+
+	return { Render = render, Tick = tick }
+end
+
+return Winter
+]]></string>
+          </Properties>
+        </Item>
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="33">
+  <Item class="Workspace" referent="35">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

@@ -31,6 +31,28 @@ eigenen Fischen, eigener Karte, eigenen Namen und eigenem Code.
 | Bindung | Tutorial, tägliche Serie (7 Tage), Spielzeit-Geschenke (5–120 Min), Offline-Einnahmen (50 %, max. 6 h) |
 | Sozial | Freunde-Bonus +10 % pro Freund im Server (max. +40 %), Einladungs-Belohnungen über Robloxs Referral-System, Server-Durchsagen bei seltenen Fängen, VIP-Chat-Tag |
 
+## 🎄 Weihnachts-Event „Frozen Holidays“ (v1.5.0)
+
+Läuft automatisch vom **18.12.2026 bis 7.1.2027** (`Config.Season`, Unix-Zeiten in UTC). Davor und danach ist
+alles davon unsichtbar; gefangene Winter-Fische und Ruten bleiben für immer (dadurch „limited“ und begehrt zum Klauen).
+
+| Teil | Inhalt |
+|---|---|
+| ❄️ Winter-Fische | 11 neue Arten (Common bis Secret, z. B. Candy Cane Carp, Reindeer Ray, Sleigh Shark). 30 % der Fänge einer Seltenheit werden zum Winter-Fisch, falls es einen gibt |
+| ❄️ Schneeflocken | Event-Währung: jeder Fang gibt 1–25 (nach Seltenheit), Winter-Fische und Frozen x2, Blizzard x2, Gamepass x2 |
+| 🎄 12 Days of Fishmas | Adventskalender: jeden Tag eine Tür, verpasste bleiben bis Event-Ende abholbar; Tür 12 = exklusive Frostbite Rod |
+| 🛍️ Winter Shop | Frost Bait (nächster Fang = Winter-Fisch), Cocoa Potion, Mystery Bait, Geld, Candy Cane Rod (600 ❄️) |
+| 🌨️ Blizzard | Neues Server-Event im 15-Min-Takt: 2x Glück, neue Mutation **Frozen** (x3,5), doppelte Schneeflocken |
+| 🗺️ Karte | Schnee statt Wiese, Raureif, Eisschollen, Lichterketten, Weihnachtsbaum mit Geschenken, Schneemänner, Santa's Workshop, Schneefall |
+| 🏆 Auszeichnungen | Snow Spotter (3 Winter-Fische), Winter Collector (alle); „Book Complete“ zählt nur normale Fische |
+| 🎟️ Codes | `XMAS` (150 ❄️ + Mystery Bait + 15 Min Glück), `FISHMAS` (100 ❄️ + 3 Frost Bait), beide bis Event-Ende |
+
+Winter-Robux-Angebote (nur im Event sichtbar): ❄️ Snow Collector (Gamepass, 2x Schneeflocken, 199),
+🎁 Holiday Gift (zufälliger Winter-Fisch ab Rare, Quoten sichtbar, 99), ❄️ Snowflake Pack (500 ❄️, 149),
+🌨️ Blizzard Totem (10 Min Blizzard für den ganzen Server, 199), 🎄 Holiday Bundle (Candy Cane Rod + 300 ❄️ + 3 Mystery Bait, 399).
+
+Nächstes Jahr: nur `Config.Season.Starts/Ends` und die Code-Namen ändern, alles andere läuft wieder.
+
 ## Robux-Angebote (Preise in `src/shared/Config.luau`)
 
 | Art | Angebot | Robux |
@@ -60,6 +82,8 @@ Einladungen, Likes oder Favoriten.
 | `TIKTOK` | TikTok Rod (1,8x Glück, 1,5x Tempo) + $1.000 |
 | `RELEASE` | $2.500 + 15 Min 3x Glück |
 | `REELTHIEVES` | 1x Mystery Bait |
+| `XMAS` | 150 Schneeflocken + Mystery Bait + 15 Min 3x Glück (bis 7.1.2027) |
+| `FISHMAS` | 100 Schneeflocken + 3 Frost Bait (bis 7.1.2027) |
 
 Neue Codes: in `Config.Codes` eintragen, optional `Expires = os.time({year=2027, month=1, day=31})`, neu bauen,
 hochladen. Ein Code pro Video funktioniert gut („Code steht im Video, nur 48 h gültig“).
