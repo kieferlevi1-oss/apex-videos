@@ -225,6 +225,9 @@ function State.Snapshot(player: Player): any
 		FishBest = profile.FishBest,
 		Awards = profile.Awards,
 		Upgrades = profile.Upgrades,
+		Snowflakes = profile.Snowflakes,
+		FrostBait = profile.FrostBait,
+		Calendar = profile.Calendar,
 	}
 end
 

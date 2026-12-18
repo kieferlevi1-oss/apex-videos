@@ -20,6 +20,7 @@ local Ui = require(script.Parent.Ui)
 local Fishing = require(script.Parent.Fishing)
 local FishBook = require(script.Parent.FishBook)
 local Progress = require(script.Parent.Progress)
+local Winter = require(script.Parent.Winter)
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -125,7 +126,7 @@ local cashLabel = Ui.label({ Text = "💰 $0", Size = UDim2.new(1, -20, 0, 34), 
 local incomeLabel = Ui.label({ Text = "+$0/s", Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 34), TextColor3 = C.Sub, Parent = cashPill })
 
 -- Boosts oben links (rechts liegt die Roblox-Spielerliste)
-local boostList = Ui.new("Frame", { Position = UDim2.fromOffset(174, 66), Size = UDim2.fromOffset(155, 200), BackgroundTransparency = 1, Parent = screen })
+local boostList = Ui.new("Frame", { Position = UDim2.fromOffset(174, 66), Size = UDim2.fromOffset(155, 270), BackgroundTransparency = 1, Parent = screen })
 Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = boostList })
 
 local function boostRow(order: number, color: Color3): TextLabel
@@ -138,6 +139,8 @@ local potionRow = boostRow(4, Color3.fromRGB(220, 140, 255))
 local baitRow = boostRow(5, C.Pink)
 local friendRow = boostRow(6, Color3.fromRGB(255, 160, 210))
 local nextEventRow = boostRow(7, C.Sub)
+local snowRow = boostRow(8, Color3.fromRGB(170, 230, 255))
+local frostRow = boostRow(9, Color3.fromRGB(120, 200, 255))
 
 ------------------------------------------------------------------------
 -- Panels
@@ -149,6 +152,7 @@ local awardsPanel = Ui.panel(screen, "🏆 Awards", C.Gold)
 local basePanel = Ui.panel(screen, "🏠 Base Upgrades", C.Green)
 local rewardsPanel = Ui.panel(screen, "🎁 Rewards", C.Pink)
 local rebirthPanel = Ui.panel(screen, "♻️ Rebirth", Color3.fromRGB(120, 70, 220))
+local winterPanel = Ui.panel(screen, "❄️ Frozen Holidays", Color3.fromRGB(70, 160, 225))
 
 local function call(remoteName: string, ...: any): (boolean, string)
 	local ok, a, b = pcall(function(...)
@@ -158,6 +162,33 @@ local function call(remoteName: string, ...: any): (boolean, string)
 		return false, "Something went wrong"
 	end
 	return a == true, tostring(b or "")
+end
+
+-- Weihnachts-Event
+local winter = Winter.Init(winterPanel, notify, call)
+local seasonAtStart = FishLogic.SeasonActive(os.time())
+if seasonAtStart then
+	Winter.StartSnow()
+end
+local winterButton = Ui.button({
+	Text = "❄️ WINTER EVENT",
+	BackgroundColor3 = Color3.fromRGB(70, 160, 225),
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 66),
+	Size = UDim2.fromOffset(200, 30),
+	Visible = seasonAtStart,
+	Parent = screen,
+}, winterPanel.Toggle)
+local winterBadge = Ui.label({ Text = "!", TextColor3 = C.Red, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -10), Size = UDim2.fromOffset(24, 24), Visible = false, Parent = winterButton })
+
+-- Gibt es eine offene, noch nicht abgeholte Kalendertür?
+local function doorReady(state: any, now: number): boolean
+	for door = 1, #Config.Calendar do
+		if FishLogic.CalendarOpen(door, now) and not state.Calendar[Config.Season.Id .. "_" .. door] then
+			return true
+		end
+	end
+	return false
 end
 
 ------------------------------------------------------------------------
@@ -278,6 +309,8 @@ local SOURCE_TEXT = {
 	Referral = "💌 Invite " .. Config.Friends.ReferralRodAt .. " friends",
 	GamePass = "💎 Game pass",
 	Award = "🏆 Discover 30 species",
+	Snowflakes = "❄️ Winter Shop",
+	Calendar = "🎄 Calendar day 12",
 }
 
 renderShop = function()
@@ -312,6 +345,12 @@ renderShop = function()
 						end
 					elseif rod.Source == "Award" then
 						awardsPanel.Open()
+					elseif rod.Source == "Snowflakes" or rod.Source == "Calendar" then
+						if FishLogic.SeasonActive(serverNow()) then
+							winterPanel.Open()
+						else
+							notify("Only available during the winter event ❄️", C.Sub)
+						end
 					else
 						rewardsPanel.Open()
 					end
@@ -321,9 +360,10 @@ renderShop = function()
 	else
 		local order = 0
 		local any = false
+		local season = FishLogic.ActiveSeason(serverNow())
 		for _, pass in Config.GamePasses do
 			local id = Config.ProductIds.GamePasses[pass.Key] or 0
-			if id > 0 then
+			if id > 0 and (pass.Season == nil or pass.Season == season) then
 				any = true
 				order += 1
 				local row = shopRow(order, pass.Icon .. " " .. pass.Name, pass.Description, C.Gold)
@@ -338,7 +378,7 @@ renderShop = function()
 		end
 		for _, product in Config.DevProducts do
 			local id = Config.ProductIds.DevProducts[product.Key] or 0
-			if id > 0 then
+			if id > 0 and (product.Season == nil or product.Season == season) then
 				any = true
 				order += 1
 				local subtitle = product.Description
@@ -348,6 +388,12 @@ renderShop = function()
 						table.insert(parts, string.format("%s %.1f%%", o.Rarity, o.Chance * 100))
 					end
 					subtitle = "Odds: " .. table.concat(parts, " • ")
+				elseif product.Key == "HolidayGift" then
+					local parts = {}
+					for _, o in Config.HolidayGiftOdds do
+						table.insert(parts, string.format("%s %.1f%%", o.Rarity, o.Chance * 100))
+					end
+					subtitle = "Winter fish odds: " .. table.concat(parts, " • ")
 				end
 				local row = shopRow(order, product.Icon .. " " .. product.Name, subtitle, C.Pink)
 				rowButton(row, "R$ " .. product.Price, C.Green, function()
@@ -391,6 +437,12 @@ local function rewardText(r: any): string
 	end
 	if r.Rod then
 		table.insert(parts, Config.RodById[r.Rod].Name)
+	end
+	if r.Snowflakes then
+		table.insert(parts, r.Snowflakes .. " ❄️")
+	end
+	if r.FrostBait then
+		table.insert(parts, r.FrostBait .. "x 🧊 Frost Bait")
 	end
 	return table.concat(parts, " + ")
 end
@@ -598,7 +650,7 @@ local function layoutHud()
 	local margin = (width - math.clamp(width * 0.62, 320, 760)) / 2
 	local barRight = sideBar.Position.X.Offset + sideBar.Size.X.Offset + 14
 	local shift = math.clamp(barRight - margin, 0, math.max(0, margin - 8))
-	for _, panel in { bagPanel, shopPanel, indexPanel, rewardsPanel, awardsPanel, basePanel, rebirthPanel } do
+	for _, panel in { bagPanel, shopPanel, indexPanel, rewardsPanel, awardsPanel, basePanel, rebirthPanel, winterPanel } do
 		panel.Frame.Position = UDim2.new(0.5, shift, 0.52, 0)
 	end
 end
@@ -639,6 +691,10 @@ end)
 rebirthPanel.OnOpen.Event:Connect(renderRebirth)
 awardsPanel.OnOpen.Event:Connect(renderAwards)
 basePanel.OnOpen.Event:Connect(renderUpgrades)
+winterPanel.OnOpen.Event:Connect(function()
+	winter.Render(S)
+	winter.Tick(serverNow())
+end)
 
 -- Tasten: PC-Buchstaben und Controller-Steuerkreuz öffnen Fenster, B-Knopf schließt
 local panelKeys = {
@@ -649,6 +705,7 @@ local panelKeys = {
 	[Enum.KeyCode.T] = rebirthPanel,
 	[Enum.KeyCode.G] = awardsPanel,
 	[Enum.KeyCode.H] = basePanel,
+	[Enum.KeyCode.X] = winterPanel,
 	[Enum.KeyCode.DPadLeft] = bagPanel,
 	[Enum.KeyCode.DPadUp] = shopPanel,
 	[Enum.KeyCode.DPadRight] = rewardsPanel,
@@ -667,7 +724,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 end)
 
 -- Stände auf der Karte öffnen Fenster
-local panelByKey = { Shop = shopPanel, Bag = bagPanel, Rewards = rewardsPanel }
+local panelByKey = { Shop = shopPanel, Bag = bagPanel, Rewards = rewardsPanel, Winter = winterPanel }
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	local key = prompt:GetAttribute("OpensUi")
 	if type(key) == "string" and panelByKey[key] then
@@ -798,6 +855,9 @@ stateChanged.Event:Connect(function()
 	if shopPanel.IsOpen() then
 		renderShop()
 	end
+	if winterPanel.IsOpen() then
+		winter.Render(S)
+	end
 	if not S.TutorialDone then
 		runTutorial()
 	end
@@ -815,13 +875,15 @@ task.spawn(function()
 			local eventEnds = Workspace:GetAttribute("EventEnds")
 			if type(eventId) == "string" and eventId ~= "" and type(eventEnds) == "number" and eventEnds > now then
 				local name = eventId
+				local icon = "🌊"
 				for _, e in Config.Events.List do
 					if e.Id == eventId then
 						name = e.Name
+						icon = e.Icon or icon
 						eventRow.TextColor3 = e.Color
 					end
 				end
-				eventRow.Text = "🌊 " .. name .. " " .. Format.Time(eventEnds - now)
+				eventRow.Text = icon .. " " .. name .. " " .. Format.Time(eventEnds - now)
 				eventRow.Visible = true
 				nextEventRow.Visible = false
 			else
@@ -846,6 +908,16 @@ task.spawn(function()
 			friendRow.Visible = S.FriendBoost > 0
 			friendRow.Text = string.format("👫 Friends +%d%%", math.floor(S.FriendBoost * 100 + 0.5))
 			rewardsBadge.Visible = updateRewardTimers()
+			local seasonOn = FishLogic.SeasonActive(now)
+			winterButton.Visible = seasonOn
+			winterBadge.Visible = seasonOn and doorReady(S, now)
+			snowRow.Visible = seasonOn
+			snowRow.Text = "❄️ " .. Format.Number(S.Snowflakes) .. " Snowflakes"
+			frostRow.Visible = seasonOn and S.FrostBait > 0
+			frostRow.Text = "🧊 Frost Bait x" .. S.FrostBait
+			if winterPanel.IsOpen() then
+				winter.Tick(now)
+			end
 		end
 	end
 end)

@@ -21,7 +21,7 @@ pcall(function()
 	referralStore = DataStoreService:GetDataStore(Config.DataStoreName .. "_Referrals")
 end)
 
-export type Reward = { Cash: number?, Rod: string?, LuckMinutes: number?, MysteryBait: number? }
+export type Reward = Config.Reward
 
 -- Gibt eine Belohnung und liefert einen kurzen Text dazu
 function RewardService.Grant(player: Player, reward: Reward, scaleCash: boolean?): string
@@ -54,6 +54,14 @@ function RewardService.Grant(player: Player, reward: Reward, scaleCash: boolean?
 	if reward.MysteryBait then
 		profile.MysteryBait += reward.MysteryBait
 		table.insert(parts, reward.MysteryBait .. "x Mystery Bait")
+	end
+	if reward.Snowflakes then
+		profile.Snowflakes += reward.Snowflakes
+		table.insert(parts, reward.Snowflakes .. " ❄️ Snowflakes")
+	end
+	if reward.FrostBait then
+		profile.FrostBait += reward.FrostBait
+		table.insert(parts, reward.FrostBait .. "x 🧊 Frost Bait")
 	end
 	State.MarkDirty(player)
 	return table.concat(parts, " + ")

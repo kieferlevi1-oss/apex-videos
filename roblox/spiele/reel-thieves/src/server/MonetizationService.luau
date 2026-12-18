@@ -13,6 +13,8 @@ local State = require(script.Parent.State)
 local Remotes = require(script.Parent.Remotes)
 local BaseService = require(script.Parent.BaseService)
 local ShopService = require(script.Parent.ShopService)
+local RewardService = require(script.Parent.RewardService)
+local WinterService = require(script.Parent.WinterService)
 
 local MonetizationService = {}
 
@@ -97,6 +99,20 @@ local function grantProduct(player: Player, key: string): boolean
 		profile.MysteryBait += 1
 		State.MarkDirty(player)
 		Remotes.NotifyPlayer(player, "🎁 Mystery Bait added – your next catch is Epic or better!", GOLD)
+		return true
+	elseif key == "HolidayGift" then
+		return WinterService.GiveGift(player)
+	elseif key == "SnowflakePack" then
+		profile.Snowflakes += Config.Season.SnowflakePack
+		State.MarkDirty(player)
+		Remotes.NotifyPlayer(player, "❄️ +" .. Config.Season.SnowflakePack .. " Snowflakes – thanks for your support!", GOLD)
+		return true
+	elseif key == "BlizzardTotem" then
+		WinterService.StartBlizzard(player)
+		return true
+	elseif key == "HolidayBundle" then
+		local text = RewardService.Grant(player, Config.HolidayBundle, false)
+		Remotes.NotifyPlayer(player, "🎄 Holiday Bundle: " .. text .. " – Merry Fishmas!", GOLD)
 		return true
 	end
 	return false

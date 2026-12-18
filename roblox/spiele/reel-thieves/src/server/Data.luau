@@ -40,6 +40,9 @@ export type Profile = {
 	FishBest: { [string]: number }, -- schwerster Fang pro Fischart
 	Awards: { [string]: boolean }, -- abgeholte Auszeichnungen
 	Upgrades: { [string]: number }, -- Stufen des Basis-Ausbaus
+	Snowflakes: number, -- Winter-Währung
+	FrostBait: number, -- nächster Fang = Winter-Fisch
+	Calendar: { [string]: boolean }, -- abgeholte Kalendertüren ("Winter_1" ...)
 	NoSave: boolean?,
 }
 
@@ -88,6 +91,9 @@ local function newProfile(): Profile
 		FishBest = {},
 		Awards = {},
 		Upgrades = {},
+		Snowflakes = 0,
+		FrostBait = 0,
+		Calendar = {},
 	}
 end
 
@@ -127,6 +133,8 @@ local NUMBER_FIELDS = {
 	"NextUid",
 	"Steals",
 	"PlaySeconds",
+	"Snowflakes",
+	"FrostBait",
 }
 
 local function reconcile(saved: any): Profile
@@ -146,7 +154,7 @@ local function reconcile(saved: any): Profile
 	if type(saved.Rod) == "string" and Config.RodById[saved.Rod] then
 		p.Rod = saved.Rod
 	end
-	for _, field in { "Rods", "Index", "Codes", "Awards" } do
+	for _, field in { "Rods", "Index", "Codes", "Awards", "Calendar" } do
 		if type(saved[field]) == "table" then
 			for k, v in saved[field] do
 				if type(k) == "string" and v == true then
@@ -167,7 +175,8 @@ local function reconcile(saved: any): Profile
 	if type(saved.Bag) == "table" then
 		for _, raw in saved.Bag do
 			local item = validItem(raw)
-			if item and #p.Bag < Config.BagSize then
+			-- +20 Puffer: Robux-Geschenke dürfen die Tasche überfüllen und gehen nie verloren
+			if item and #p.Bag < Config.BagSize + 20 then
 				table.insert(p.Bag, item)
 			end
 		end

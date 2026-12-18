@@ -9,6 +9,7 @@ return {
 		LuckyAngler = 0,
 		BigAquarium = 0,
 		MythicRod = 0,
+		SnowCollector = 0,
 	},
 	DevProducts = {
 		CashSmall = 0,
@@ -17,5 +18,9 @@ return {
 		ServerLuck = 0,
 		PersonalLuck = 0,
 		MysteryBait = 0,
+		HolidayGift = 0,
+		SnowflakePack = 0,
+		BlizzardTotem = 0,
+		HolidayBundle = 0,
 	},
 }

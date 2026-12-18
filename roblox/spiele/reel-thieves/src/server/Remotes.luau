@@ -36,6 +36,8 @@ local Remotes = {
 	ClaimAward = func("ClaimAward"), -- (awardId) -> ok, message
 	BuyUpgrade = func("BuyUpgrade"), -- (upgradeId) -> ok, message
 	TutorialDone = event("TutorialDone"),
+	ClaimCalendar = func("ClaimCalendar"), -- (door) -> ok, message
+	WinterBuy = func("WinterBuy"), -- (itemId) -> ok, message
 }
 
 folder.Parent = ReplicatedStorage

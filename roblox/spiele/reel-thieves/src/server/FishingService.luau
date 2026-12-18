@@ -14,6 +14,7 @@ local Data = require(script.Parent.Data)
 local State = require(script.Parent.State)
 local Remotes = require(script.Parent.Remotes)
 local BaseService = require(script.Parent.BaseService)
+local WinterService = require(script.Parent.WinterService)
 
 type Pending = {
 	Token: string,
@@ -23,6 +24,7 @@ type Pending = {
 	CastAt: number,
 	BiteDelay: number,
 	UsedBait: boolean,
+	UsedFrost: boolean,
 }
 
 local FishingService = {}
@@ -75,10 +77,13 @@ local function cast(player: Player, power: any): any
 	if #profile.Bag >= Config.BagSize then
 		return { Ok = false, Message = "Your bag is full! Sell fish or put them in your aquarium. 🎒" }
 	end
-	-- Abgebrochener Wurf mit Mystery Bait: Köder zurückgeben
+	-- Abgebrochener Wurf mit Köder: Köder zurückgeben
 	local previous = pending[player]
 	if previous and previous.UsedBait then
 		profile.MysteryBait += 1
+	end
+	if previous and previous.UsedFrost then
+		profile.FrostBait += 1
 	end
 	pending[player] = nil
 	local rod = Config.RodById[profile.Rod] or Config.RodById.twig
@@ -87,6 +92,9 @@ local function cast(player: Player, power: any): any
 	local luck = State.Luck(player, profile) * zone.Luck
 	local event = State.ActiveEvent()
 	local usedBait = profile.MysteryBait > 0
+	local season = FishLogic.ActiveSeason(os.time())
+	-- Frost Bait wirkt nur im Event (sonst bleibt er für nächstes Jahr liegen)
+	local usedFrost = season ~= nil and profile.FrostBait > 0
 	local fishId, weight, mutation = FishLogic.Roll({
 		Zone = zoneId,
 		Luck = luck,
@@ -94,9 +102,15 @@ local function cast(player: Player, power: any): any
 		EventMutationChance = if event then event.MutationChance else nil,
 		MutationMult = 1 + FishLogic.UpgradeBonus(profile.Upgrades, "Lab"),
 		ForcedOdds = if usedBait then Config.MysteryBaitOdds else nil,
+		Season = season,
+		WinterOnly = usedFrost,
 	}, rand)
 	if usedBait then
 		profile.MysteryBait -= 1
+		State.MarkDirty(player)
+	end
+	if usedFrost then
+		profile.FrostBait -= 1
 		State.MarkDirty(player)
 	end
 
@@ -114,6 +128,7 @@ local function cast(player: Player, power: any): any
 		CastAt = os.clock(),
 		BiteDelay = biteDelay,
 		UsedBait = usedBait,
+		UsedFrost = usedFrost,
 	}
 	local def = Config.FishById[fishId]
 	return {
@@ -149,6 +164,10 @@ local function result(player: Player, token: any, success: any): any
 			profile.MysteryBait += 1 -- Köder nicht verlieren, wenn der Fisch entkommt
 			State.MarkDirty(player)
 		end
+		if p.UsedFrost then
+			profile.FrostBait += 1
+			State.MarkDirty(player)
+		end
 		return { Escaped = true }
 	end
 
@@ -170,10 +189,11 @@ local function result(player: Player, token: any, success: any): any
 	profile.FishCount[item.Id] = (profile.FishCount[item.Id] or 0) + 1
 	profile.FishBest[item.Id] = math.max(profile.FishBest[item.Id] or 0, item.W)
 	State.MarkDirty(player)
+	local snowflakes = WinterService.OnCatch(player, item)
 
 	local def = Config.FishById[item.Id]
 	local rank = Config.RarityRank[def.Rarity]
-	if rank >= 5 or item.M == "Rainbow" then
+	if rank >= 5 or item.M == "Rainbow" or (def.Season ~= nil and rank >= 4) then
 		Remotes.BigCatch:FireAllClients(player.DisplayName, FishLogic.DisplayName(item), def.Rarity)
 	end
 	return {
@@ -182,6 +202,7 @@ local function result(player: Player, token: any, success: any): any
 		New = isNew,
 		Where = where,
 		ValueText = Format.Cash(FishLogic.Value(item)),
+		Snowflakes = snowflakes,
 	}
 end
 
