@@ -1,0 +1,309 @@
+--!strict
+-- Spielerdaten mit DataStoreService.
+-- Schlägt das Laden fehl, wird in dieser Sitzung NICHT gespeichert,
+-- damit nie gute Daten mit leeren überschrieben werden.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local FishLogic = require(ReplicatedStorage.Shared.FishLogic)
+
+type Item = FishLogic.Item
+
+export type Profile = {
+	Cash: number,
+	TotalEarned: number,
+	Stored: number,
+	Rebirths: number,
+	Bag: { Item },
+	Tanks: { [string]: Item },
+	Rods: { [string]: boolean },
+	Rod: string,
+	Index: { [string]: boolean },
+	Codes: { [string]: boolean },
+	DailyDay: number,
+	DailyStreak: number,
+	Receipts: { string },
+	MysteryBait: number,
+	LuckUntil: number,
+	Caught: number,
+	ReferredBy: number,
+	ReferralsClaimed: number,
+	LastSeen: number,
+	TutorialDone: boolean,
+	NextUid: number,
+	Steals: number,
+	PlaySeconds: number, -- gesamte Spielzeit über alle Sitzungen
+	FishCount: { [string]: number }, -- Fänge pro Fischart
+	FishBest: { [string]: number }, -- schwerster Fang pro Fischart
+	Awards: { [string]: boolean }, -- abgeholte Auszeichnungen
+	Upgrades: { [string]: number }, -- Stufen des Basis-Ausbaus
+	NoSave: boolean?,
+}
+
+local Data = {}
+
+local profiles: { [Player]: Profile } = {}
+
+local store: DataStore? = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(Config.DataStoreName)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[Data] DataStore nicht verfügbar (in Studio: Game Settings > Security > API Services erlauben):", result)
+	end
+end
+
+local function newProfile(): Profile
+	return {
+		Cash = Config.StartCash,
+		TotalEarned = 0,
+		Stored = 0,
+		Rebirths = 0,
+		Bag = {},
+		Tanks = {},
+		Rods = { twig = true },
+		Rod = "twig",
+		Index = {},
+		Codes = {},
+		DailyDay = 0,
+		DailyStreak = 0,
+		Receipts = {},
+		MysteryBait = 0,
+		LuckUntil = 0,
+		Caught = 0,
+		ReferredBy = 0,
+		ReferralsClaimed = 0,
+		LastSeen = 0,
+		TutorialDone = false,
+		NextUid = 1,
+		Steals = 0,
+		PlaySeconds = 0,
+		FishCount = {},
+		FishBest = {},
+		Awards = {},
+		Upgrades = {},
+	}
+end
+
+local function validItem(x: any): Item?
+	if type(x) ~= "table" then
+		return nil
+	end
+	if type(x.Id) ~= "string" or not Config.FishById[x.Id] then
+		return nil
+	end
+	if type(x.W) ~= "number" then
+		return nil
+	end
+	local m = if type(x.M) == "string" and (x.M == "" or Config.MutationById[x.M]) then x.M else ""
+	return {
+		Uid = if type(x.Uid) == "string" then x.Uid else tostring(math.random(1, 1e9)),
+		Id = x.Id,
+		W = x.W,
+		M = m,
+		Fav = x.Fav == true,
+	}
+end
+
+local NUMBER_FIELDS = {
+	"Cash",
+	"TotalEarned",
+	"Stored",
+	"Rebirths",
+	"DailyDay",
+	"DailyStreak",
+	"MysteryBait",
+	"LuckUntil",
+	"Caught",
+	"ReferredBy",
+	"ReferralsClaimed",
+	"LastSeen",
+	"NextUid",
+	"Steals",
+	"PlaySeconds",
+}
+
+local function reconcile(saved: any): Profile
+	local p = newProfile()
+	if type(saved) ~= "table" then
+		return p
+	end
+	local pAny = p :: any
+	for _, key in NUMBER_FIELDS do
+		if type(saved[key]) == "number" and saved[key] == saved[key] then
+			pAny[key] = saved[key]
+		end
+	end
+	if type(saved.TutorialDone) == "boolean" then
+		p.TutorialDone = saved.TutorialDone
+	end
+	if type(saved.Rod) == "string" and Config.RodById[saved.Rod] then
+		p.Rod = saved.Rod
+	end
+	for _, field in { "Rods", "Index", "Codes", "Awards" } do
+		if type(saved[field]) == "table" then
+			for k, v in saved[field] do
+				if type(k) == "string" and v == true then
+					pAny[field][k] = true
+				end
+			end
+		end
+	end
+	for _, field in { "FishCount", "FishBest", "Upgrades" } do
+		if type(saved[field]) == "table" then
+			for k, v in saved[field] do
+				if type(k) == "string" and type(v) == "number" and v == v then
+					pAny[field][k] = v
+				end
+			end
+		end
+	end
+	if type(saved.Bag) == "table" then
+		for _, raw in saved.Bag do
+			local item = validItem(raw)
+			if item and #p.Bag < Config.BagSize then
+				table.insert(p.Bag, item)
+			end
+		end
+	end
+	if type(saved.Tanks) == "table" then
+		for key, raw in saved.Tanks do
+			local index = tonumber(key)
+			local item = validItem(raw)
+			if index and item and index >= 1 and index <= Config.MaxTanks then
+				p.Tanks[tostring(index)] = item
+			end
+		end
+	end
+	if type(saved.Receipts) == "table" then
+		for _, r in saved.Receipts do
+			if type(r) == "string" then
+				table.insert(p.Receipts, r)
+			end
+		end
+	end
+	if not p.Rods[p.Rod] then
+		p.Rod = "twig"
+	end
+	return p
+end
+
+local function keyFor(userId: number): string
+	return "p_" .. userId
+end
+
+function Data.Load(player: Player): Profile
+	if not store then
+		local p = newProfile()
+		p.NoSave = true
+		profiles[player] = p
+		return p
+	end
+	local activeStore = store :: DataStore
+	local saved: any = nil
+	local success = false
+	for attempt = 1, 3 do
+		local ok, result = pcall(function()
+			return activeStore:GetAsync(keyFor(player.UserId))
+		end)
+		if ok then
+			saved = result
+			success = true
+			break
+		end
+		warn(string.format("[Data] Laden fehlgeschlagen (Versuch %d): %s", attempt, tostring(result)))
+		task.wait(attempt * 2)
+	end
+	local profile = reconcile(saved)
+	profile.NoSave = not success
+	profiles[player] = profile
+	return profile
+end
+
+function Data.IsNew(profile: Profile): boolean
+	return profile.LastSeen == 0
+end
+
+function Data.Get(player: Player): Profile?
+	return profiles[player]
+end
+
+function Data.All(): { [Player]: Profile }
+	return profiles
+end
+
+function Data.Save(player: Player)
+	local profile = profiles[player]
+	if not profile or profile.NoSave or not store then
+		return
+	end
+	profile.LastSeen = os.time()
+	local activeStore = store :: DataStore
+	local payload = table.clone(profile) :: any
+	payload.NoSave = nil
+	for attempt = 1, 3 do
+		local ok, err = pcall(function()
+			activeStore:SetAsync(keyFor(player.UserId), payload, { player.UserId })
+		end)
+		if ok then
+			return
+		end
+		warn(string.format("[Data] Speichern fehlgeschlagen (Versuch %d): %s", attempt, tostring(err)))
+		task.wait(attempt)
+	end
+end
+
+function Data.Release(player: Player)
+	Data.Save(player)
+	profiles[player] = nil
+end
+
+function Data.NewUid(profile: Profile): string
+	local uid = tostring(profile.NextUid)
+	profile.NextUid += 1
+	return uid
+end
+
+function Data.AddReceipt(profile: Profile, id: string)
+	table.insert(profile.Receipts, id)
+	while #profile.Receipts > 60 do
+		table.remove(profile.Receipts, 1)
+	end
+end
+
+function Data.HasReceipt(profile: Profile, id: string): boolean
+	return table.find(profile.Receipts, id) ~= nil
+end
+
+-- Alle 2 Minuten automatisch speichern
+task.spawn(function()
+	while true do
+		task.wait(120)
+		for _, player in Players:GetPlayers() do
+			task.spawn(Data.Save, player)
+		end
+	end
+end)
+
+game:BindToClose(function()
+	local pending = 0
+	for _, player in Players:GetPlayers() do
+		pending += 1
+		task.spawn(function()
+			Data.Save(player)
+			pending -= 1
+		end)
+	end
+	local start = os.clock()
+	while pending > 0 and os.clock() - start < 25 do
+		task.wait(0.2)
+	end
+end)
+
+return Data
