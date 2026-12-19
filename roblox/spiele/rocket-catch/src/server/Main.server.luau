@@ -115,6 +115,27 @@ if game:GetService("RunService"):IsStudio() then
 		end
 		if command == "cash" then
 			profile.Cash = tonumber(arg) or profile.Cash
+		elseif command == "god" then
+			-- alles zum Testen: Geld, alle Pässe, Raketen, Bauteile, Glück, Kapseln
+			local rt = State.Get(player)
+			profile.Cash = tonumber(arg) or 1e12
+			if rt then
+				for _, pass in Config.GamePasses do
+					rt.Passes[pass.Key] = true
+				end
+			end
+			for _, r in Config.Rockets do
+				profile.Rockets[r.Id] = true
+			end
+			profile.Rocket = "cosmic"
+			for _, part in Config.Parts do
+				profile.Parts[part.Id] = part.Max
+			end
+			profile.LuckUntil = os.time() + 4 * 3600
+			profile.MysteryCapsule += 25
+			profile.FuelRefill += 50
+			ShopService.RefreshRocket(player)
+			BaseService.Refresh(player)
 		elseif command == "factory" and type(arg) == "table" then
 			for id, level in arg do
 				if Config.MachineById[id] then
