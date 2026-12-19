@@ -231,7 +231,7 @@ local function stand(parent: Instance?, name: string, title: string, cf: CFrame,
 	local base = part({ Name = name, Parent = parent, Size = Vector3.new(8, 3.5, 4), CFrame = cf * CFrame.new(0, 1.75, 0), Color = DARK, Material = Enum.Material.Metal })
 	part({ Name = "Top", Parent = parent, Size = Vector3.new(8.4, 0.4, 4.4), CFrame = cf * CFrame.new(0, 3.7, 0), Color = color, Material = Enum.Material.Neon })
 	part({ Name = "Screen", Parent = parent, Size = Vector3.new(6, 3.5, 0.4), CFrame = cf * CFrame.new(0, 6, 1.6), Color = color:Lerp(Color3.new(0, 0, 0), 0.5), Material = Enum.Material.Glass })
-	billboard(base, title, UDim2.fromScale(12, 2.6), Vector3.new(0, 7.5, 0), color, 90)
+	billboard(base, title, UDim2.fromScale(9, 2), Vector3.new(0, 7.5, 0), color, 38) -- nur aus der Nähe, sonst überlagern sich die Schilder
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = promptText
 	prompt.ObjectText = title
@@ -382,7 +382,7 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 	end
 
 	local collect = part({ Name = "CollectPad", Parent = model, Size = Vector3.new(7, 0.6, 7), CFrame = CFrame.new(world(16, 0.8, 7)), Color = Color3.fromRGB(60, 230, 90), Material = Enum.Material.Neon })
-	local collectLabel = billboard(collect, "$0", UDim2.fromScale(10, 2.6), Vector3.new(0, 4, 0), Color3.fromRGB(150, 255, 150))
+	local collectLabel = billboard(collect, "$0", UDim2.fromScale(8, 2.2), Vector3.new(0, 4, 0), Color3.fromRGB(150, 255, 150), 60)
 
 	local lock = part({
 		Name = "LockButton",
@@ -393,10 +393,10 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 		Color = Color3.fromRGB(80, 200, 255),
 		Material = Enum.Material.Neon,
 	})
-	local lockLabel = billboard(lock, "🛡️ SHIELD", UDim2.fromScale(10, 2.6), Vector3.new(0, 4, 0), Color3.fromRGB(150, 220, 255))
+	local lockLabel = billboard(lock, "🛡️ SHIELD", UDim2.fromScale(8, 2.2), Vector3.new(0, 4, 0), Color3.fromRGB(150, 220, 255), 45)
 
 	local signAnchor = part({ Name = "Sign", Parent = model, Size = Vector3.one, CFrame = CFrame.new(world(0, WALL_H + 9, PLOT_D - 2)), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
-	local signLabel = billboard(signAnchor, "Empty Station", UDim2.fromScale(40, 7), Vector3.zero, Color3.new(1, 1, 1), 250)
+	local signLabel = billboard(signAnchor, "Empty Station", UDim2.fromScale(26, 4.5), Vector3.zero, Color3.new(1, 1, 1), 220)
 
 	-- Antenne hinten als Wiedererkennung
 	part({ Name = "Antenna", Parent = model, Size = Vector3.new(1, 14, 1), CFrame = CFrame.new(world(29, 7, PLOT_D - 2.5)), Color = DARK, Material = Enum.Material.Metal })

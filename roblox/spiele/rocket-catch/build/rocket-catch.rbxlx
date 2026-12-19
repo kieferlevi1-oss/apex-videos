@@ -1530,8 +1530,10 @@ function RocketModel.Build(rocketId: string): Model
 	model.Name = "Rocket"
 	local up = CFrame.Angles(0, 0, math.rad(90)) -- Zylinder zeigen sonst seitwärts
 
-	local body = make(model, { Name = "Body", Shape = Enum.PartType.Cylinder, Size = Vector3.new(9, 4.4, 4.4), CFrame = up, Color = def.Body })
-	model.PrimaryPart = body
+	-- Unsichtbarer, gerader Anker: PivotTo dreht sonst den (seitlich gedrehten) Zylinder zurück und die Rakete liegt waagerecht
+	local root = make(model, { Name = "Root", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(), Transparency = 1, CastShadow = false })
+	model.PrimaryPart = root
+	make(model, { Name = "Body", Shape = Enum.PartType.Cylinder, Size = Vector3.new(9, 4.4, 4.4), CFrame = up, Color = def.Body })
 	make(model, { Name = "Nose", Shape = Enum.PartType.Ball, Size = Vector3.new(4.4, 4.4, 4.4), CFrame = CFrame.new(0, 4.5, 0), Color = def.Trim })
 	make(model, { Name = "Tip", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2.4, 1.2, 1.2), CFrame = CFrame.new(0, 7, 0) * up, Color = def.Trim })
 	make(model, { Name = "Stripe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 4.6, 4.6), CFrame = CFrame.new(0, 1.5, 0) * up, Color = def.Trim, Material = Enum.Material.Neon })
@@ -3462,17 +3464,24 @@ local function billboard(adornee: BasePart, text: string, size: UDim2, offset: V
 	return t
 end
 
+-- Sonnenuntergang mit Sternen über der Basis (Goats Wunsch 19.12.)
 local function setupLighting()
-	Lighting.ClockTime = 14.5
-	Lighting.Brightness = 2.2
-	Lighting.ColorShift_Top = Color3.fromRGB(30, 22, 8)
+	Lighting.ClockTime = 17.95
+	Lighting.GeographicLatitude = 35
+	Lighting.Brightness = 3.2
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 140, 60)
+	Lighting.ColorShift_Bottom = Color3.fromRGB(90, 40, 120)
+	Lighting.Ambient = Color3.fromRGB(110, 90, 130)
+	Lighting.OutdoorAmbient = Color3.fromRGB(180, 150, 190)
 	Lighting.EnvironmentDiffuseScale = 0.5
 	Lighting.EnvironmentSpecularScale = 0.5
 	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.25
-	atmosphere.Haze = 1
-	atmosphere.Color = Color3.fromRGB(200, 225, 255)
-	atmosphere.Decay = Color3.fromRGB(110, 150, 200)
+	atmosphere.Density = 0.3
+	atmosphere.Haze = 0 -- sonst verschwinden die Sterne im Dunst
+	atmosphere.Glare = 0.8
+	atmosphere.Offset = 0.1
+	atmosphere.Color = Color3.fromRGB(210, 120, 200)
+	atmosphere.Decay = Color3.fromRGB(255, 130, 80)
 	atmosphere.Parent = Lighting
 	local bloom = Instance.new("BloomEffect")
 	bloom.Intensity = 0.35
@@ -3480,15 +3489,24 @@ local function setupLighting()
 	bloom.Threshold = 1.9
 	bloom.Parent = Lighting
 	local cc = Instance.new("ColorCorrectionEffect")
-	cc.Saturation = 0.18
+	cc.Saturation = 0.3
+	cc.TintColor = Color3.fromRGB(255, 235, 250)
 	cc.Contrast = 0.06
 	cc.Parent = Lighting
 	local rays = Instance.new("SunRaysEffect")
 	rays.Intensity = 0.06
 	rays.Spread = 0.6
 	rays.Parent = Lighting
-	if not Lighting:FindFirstChildOfClass("Sky") then
-		Instance.new("Sky").Parent = Lighting
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	if not sky then
+		sky = Instance.new("Sky")
+		sky.Parent = Lighting
+	end
+	if sky then
+		sky.StarCount = 6000
+		sky.CelestialBodiesShown = true
+		sky.SunAngularSize = 14
+		sky.MoonAngularSize = 9
 	end
 end
 
@@ -3590,7 +3608,7 @@ local function stand(parent: Instance?, name: string, title: string, cf: CFrame,
 	local base = part({ Name = name, Parent = parent, Size = Vector3.new(8, 3.5, 4), CFrame = cf * CFrame.new(0, 1.75, 0), Color = DARK, Material = Enum.Material.Metal })
 	part({ Name = "Top", Parent = parent, Size = Vector3.new(8.4, 0.4, 4.4), CFrame = cf * CFrame.new(0, 3.7, 0), Color = color, Material = Enum.Material.Neon })
 	part({ Name = "Screen", Parent = parent, Size = Vector3.new(6, 3.5, 0.4), CFrame = cf * CFrame.new(0, 6, 1.6), Color = color:Lerp(Color3.new(0, 0, 0), 0.5), Material = Enum.Material.Glass })
-	billboard(base, title, UDim2.fromScale(12, 2.6), Vector3.new(0, 7.5, 0), color, 90)
+	billboard(base, title, UDim2.fromScale(9, 2), Vector3.new(0, 7.5, 0), color, 38) -- nur aus der Nähe, sonst überlagern sich die Schilder
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = promptText
 	prompt.ObjectText = title
@@ -3741,7 +3759,7 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 	end
 
 	local collect = part({ Name = "CollectPad", Parent = model, Size = Vector3.new(7, 0.6, 7), CFrame = CFrame.new(world(16, 0.8, 7)), Color = Color3.fromRGB(60, 230, 90), Material = Enum.Material.Neon })
-	local collectLabel = billboard(collect, "$0", UDim2.fromScale(10, 2.6), Vector3.new(0, 4, 0), Color3.fromRGB(150, 255, 150))
+	local collectLabel = billboard(collect, "$0", UDim2.fromScale(8, 2.2), Vector3.new(0, 4, 0), Color3.fromRGB(150, 255, 150), 60)
 
 	local lock = part({
 		Name = "LockButton",
@@ -3752,10 +3770,10 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 		Color = Color3.fromRGB(80, 200, 255),
 		Material = Enum.Material.Neon,
 	})
-	local lockLabel = billboard(lock, "🛡️ SHIELD", UDim2.fromScale(10, 2.6), Vector3.new(0, 4, 0), Color3.fromRGB(150, 220, 255))
+	local lockLabel = billboard(lock, "🛡️ SHIELD", UDim2.fromScale(8, 2.2), Vector3.new(0, 4, 0), Color3.fromRGB(150, 220, 255), 45)
 
 	local signAnchor = part({ Name = "Sign", Parent = model, Size = Vector3.one, CFrame = CFrame.new(world(0, WALL_H + 9, PLOT_D - 2)), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
-	local signLabel = billboard(signAnchor, "Empty Station", UDim2.fromScale(40, 7), Vector3.zero, Color3.new(1, 1, 1), 250)
+	local signLabel = billboard(signAnchor, "Empty Station", UDim2.fromScale(26, 4.5), Vector3.zero, Color3.new(1, 1, 1), 220)
 
 	-- Antenne hinten als Wiedererkennung
 	part({ Name = "Antenna", Parent = model, Size = Vector3.new(1, 14, 1), CFrame = CFrame.new(world(29, 7, PLOT_D - 2.5)), Color = DARK, Material = Enum.Material.Metal })
@@ -3808,12 +3826,10 @@ local function buildZorp(cf: CFrame): Model
 end
 
 local function setupSky()
-	Lighting.ClockTime = 14
-	Lighting.Brightness = 2.4
 	Lighting.EnvironmentDiffuseScale = 0.5
 	Lighting.EnvironmentSpecularScale = 0.5
 	local clouds = Instance.new("Clouds")
-	clouds.Cover = 0.5
+	clouds.Cover = 0.3
 	clouds.Density = 0.45
 	clouds.Parent = Workspace.Terrain
 end
@@ -5346,6 +5362,20 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 	local fuelFill = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 170, 40), Parent = fuelBack })
 	Ui.corner(11).Parent = fuelFill
 	local fuelLabel = Ui.label({ Text = "⛽", Size = UDim2.fromScale(1, 1), Parent = fuelBack })
+	local catchPop = Ui.label({ Text = "", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.new(0.7, 0, 0, 56), TextTransparency = 1, Parent = hud })
+	local catchPopStroke = catchPop:FindFirstChildOfClass("UIStroke")
+	local function popCatch(text: string, color: Color3)
+		catchPop.Text = text
+		catchPop.TextColor3 = color
+		catchPop.TextTransparency = 0
+		catchPop.Size = UDim2.new(0.5, 0, 0, 40)
+		TweenService:Create(catchPop, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = UDim2.new(0.7, 0, 0, 56) }):Play()
+		TweenService:Create(catchPop, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 1.2), { TextTransparency = 1 }):Play()
+		if catchPopStroke then
+			catchPopStroke.Transparency = 0
+			TweenService:Create(catchPopStroke, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 1.2), { Transparency = 1 }):Play()
+		end
+	end
 	local catchLabel = Ui.label({ Text = "🛸 0", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 16, 0.2, -36), Size = UDim2.fromOffset(200, 32), TextXAlignment = Enum.TextXAlignment.Left, Parent = hud })
 
 	-- Minispiel: Nadel läuft hin und her, im grünen Feld drücken
@@ -5460,6 +5490,14 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 		local camera = Workspace.CurrentCamera
 		camera.CameraType = Enum.CameraType.Scriptable
 		local oldFog = { Lighting.FogColor, Lighting.FogEnd, Lighting.ClockTime }
+		local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+		local oldAtmo = if atmo then { atmo.Color, atmo.Decay, atmo.Density, atmo.Haze } else nil
+		local ccFx = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+		local oldTint = if ccFx then ccFx.TintColor else nil
+
+		-- Fangkreis: zeigt, wie nah man an ein Alien ran muss
+		local beamRing = neon({ Name = "BeamRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, stats.Beam * 2, stats.Beam * 2), Color = Color3.fromRGB(120, 255, 220), Transparency = 0.65, Parent = rocket })
+		local beamEdge = neon({ Name = "BeamEdge", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, stats.Beam * 2 + 0.6, stats.Beam * 2 + 0.6), Color = Color3.fromRGB(200, 255, 245), Transparency = 0.35, Parent = rocket })
 
 		-- Dinge im Flug: Aliens (Server-Plan), Hindernisse, Ringe, Wolken (aus Seed)
 		local things: { Thing } = {}
@@ -5580,6 +5618,9 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 				if okCatch and type(result) == "table" then
 					catches += 1
 					catchLabel.Text = "🛸 " .. catches
+					local cdef = Config.AlienById[result.Item.Id]
+					local crar = Config.RarityById[cdef.Rarity]
+					popCatch("+ " .. AlienLogic.DisplayName(result.Item) .. "  (" .. crar.Name .. ")", crar.Color)
 					hooks.OnCatch(result)
 				elseif result == "escaped" then
 					notify("💨 It escaped! So close...", C.Red)
@@ -5614,6 +5655,12 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 				part.Transparency = transparency
 			end
 			Lighting.FogColor, Lighting.FogEnd, Lighting.ClockTime = oldFog[1], oldFog[2], oldFog[3]
+			if atmo and oldAtmo then
+				atmo.Color, atmo.Decay, atmo.Density, atmo.Haze = oldAtmo[1], oldAtmo[2], oldAtmo[3], oldAtmo[4]
+			end
+			if ccFx and oldTint then
+				ccFx.TintColor = oldTint
+			end
 			hud.Visible = false
 			mini.Visible = false
 			camera.CameraType = Enum.CameraType.Custom
@@ -5643,6 +5690,25 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 			local tilt = CFrame.Angles(mv.Z * 0.25, 0, -mv.X * 0.3)
 			local pos = origin + Vector3.new(x, altitude, z)
 			rocket:PivotTo(CFrame.new(pos) * tilt)
+			-- Fangkreis liegt flach unter der Rakete und pulsiert leicht
+			local ringCf = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))
+			beamRing.CFrame = ringCf
+			beamEdge.CFrame = ringCf
+			beamEdge.Transparency = 0.35 + math.sin(os.clock() * 6) * 0.15
+
+			-- Himmel wird mit der Höhe dunkler (Wolken hell, Stratosphäre Gewitter-Lila, darüber Weltraum)
+			local skyT = math.clamp(altitude / 2600, 0, 1)
+			local zNow = AlienLogic.ZoneAt(altitude)
+			if atmo and oldAtmo then
+				atmo.Color = oldAtmo[1]:Lerp(zNow.Sky, skyT)
+				atmo.Decay = oldAtmo[2]:Lerp(zNow.Fog, skyT)
+				atmo.Density = oldAtmo[3] + skyT * 0.15
+				atmo.Haze = oldAtmo[4] + skyT * 1
+			end
+			if ccFx then
+				ccFx.TintColor = (oldTint or Color3.new(1, 1, 1)):Lerp(Color3.fromRGB(190, 195, 255), skyT)
+			end
+			Lighting.ClockTime = oldFog[3] + skyT * 0.6 -- vom Sonnenuntergang in die Nacht
 			local camPos = pos + Vector3.new(0, -16, 34)
 			camPos = Vector3.new(camPos.X, math.max(camPos.Y, origin.Y - 4), camPos.Z) -- nie unter den Boden
 			camera.CFrame = CFrame.lookAt(camPos, pos + Vector3.new(0, 14, 0))
@@ -5658,7 +5724,6 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 				TweenService:Create(zoneLabel, TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 1.5), { TextTransparency = 1 }):Play()
 				Lighting.FogColor = zoneDef.Fog
 				Lighting.FogEnd = 900
-				Lighting.ClockTime = if zoneDef.Id == "Clouds" then 14 else 17.6
 				hooks.OnZone(zoneDef.Id)
 			end
 
@@ -5685,6 +5750,31 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 							local m = th.Model
 							if m and m:IsA("Model") then
 								m:PivotTo(CFrame.new(tpos + Vector3.new(0, math.sin(now * 2 + th.Alt) * 0.8, 0)) * CFrame.Angles(0, now + th.Alt, 0))
+							end
+							if m and m:IsA("Model") and not m:GetAttribute("Tagged") and dist <= stats.Beam * 4 then
+								m:SetAttribute("Tagged", true)
+								local adef = Config.AlienById[plan.Plan[th.Index :: number].Id]
+								local rar = Config.RarityById[adef.Rarity]
+								local hl = Instance.new("Highlight")
+								hl.FillTransparency = 0.75
+								hl.FillColor = rar.Color
+								hl.OutlineColor = rar.Color
+								hl.Parent = m
+								local tag = Instance.new("BillboardGui")
+								tag.Size = UDim2.fromOffset(220, 46)
+								tag.StudsOffset = Vector3.new(0, 4, 0)
+								tag.AlwaysOnTop = true
+								tag.Adornee = m.PrimaryPart
+								local tl = Instance.new("TextLabel")
+								tl.BackgroundTransparency = 1
+								tl.Size = UDim2.fromScale(1, 1)
+								tl.Font = Enum.Font.FredokaOne
+								tl.TextScaled = true
+								tl.TextColor3 = rar.Color
+								tl.TextStrokeTransparency = 0
+								tl.Text = adef.Name .. "\n" .. rar.Name
+								tl.Parent = tag
+								tag.Parent = m
 							end
 							if dist <= stats.Beam and not busy and catches < f.MaxCatchesPerFlight then
 								catchAlien(th)
@@ -5972,12 +6062,12 @@ Ui.stroke(4).Parent = cashPill
 local cashLabel = Ui.label({ Text = "💰 $0", Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 2), TextColor3 = Color3.fromRGB(140, 255, 140), Parent = cashPill })
 local incomeLabel = Ui.label({ Text = "+$0/s", Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 34), TextColor3 = C.Sub, Parent = cashPill })
 
--- Boosts oben links (rechts liegt die Roblox-Spielerliste)
-local boostList = Ui.new("Frame", { Position = UDim2.fromOffset(174, 66), Size = UDim2.fromOffset(170, 270), BackgroundTransparency = 1, Parent = screen })
-Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = boostList })
+-- Boosts mittig unter dem Geld (links Knöpfe, rechts Spielerliste – so überlappt nichts)
+local boostList = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 66), Size = UDim2.fromOffset(240, 200), BackgroundTransparency = 1, Parent = screen })
+Ui.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = boostList })
 
 local function boostRow(order: number, color: Color3): TextLabel
-	return Ui.label({ Text = "", TextColor3 = color, Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = order, Visible = false, Parent = boostList })
+	return Ui.label({ Text = "", TextColor3 = color, Size = UDim2.new(1, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Center, LayoutOrder = order, Visible = false, Parent = boostList })
 end
 local luckRow = boostRow(1, Color3.fromRGB(140, 255, 160))
 local eventRow = boostRow(2, Color3.fromRGB(80, 220, 255))
