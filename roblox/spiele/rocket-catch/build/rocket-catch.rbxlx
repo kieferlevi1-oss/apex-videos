@@ -2299,7 +2299,8 @@ local function makePrompt(pad: BasePart, action: string, kind: string, hold: num
 	p.RequiresLineOfSight = false
 	p.Enabled = false
 	p.KeyboardKeyCode = if kind == "Take" then Enum.KeyCode.E else Enum.KeyCode.F
-	p.GamepadKeyCode = if kind == "Take" then Enum.KeyCode.ButtonX else Enum.KeyCode.ButtonY
+	-- Take sieht nur der Besitzer, STEAL nur andere -> beide auf X (Y startet die Rakete)
+	p.GamepadKeyCode = Enum.KeyCode.ButtonX
 	p.UIOffset = if kind == "Take" then Vector2.zero else Vector2.new(0, 70)
 	p:SetAttribute("PromptKind", kind)
 	p.Parent = pad
@@ -5489,6 +5490,7 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 		local boostUntil = 0
 		local catches = 0
 		local busy = false -- Minispiel läuft
+		local pending = 0 -- Fänge, die der Server noch prüft
 		local currentZone = ""
 		local finished = false
 		local launchT = os.clock()
@@ -5572,7 +5574,9 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 					won = playMinigame(sp.Id)
 					busy = false
 				end
+				pending += 1
 				local okCatch, result = call("Catch", plan.Token, th.Index, won)
+				pending -= 1
 				if okCatch and type(result) == "table" then
 					catches += 1
 					catchLabel.Text = "🛸 " .. catches
@@ -5592,6 +5596,11 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 			end
 			finished = true
 			notify(reason, C.Sub)
+			-- erst landen, wenn alle Fänge bestätigt sind (sonst gingen sie verloren)
+			local waitStart = os.clock()
+			while pending > 0 and os.clock() - waitStart < 4 do
+				task.wait(0.1)
+			end
 			local okLand, summary = call("Land", plan.Token, altitude)
 			RocketModel.SetFlame(rocket, false)
 			-- kurzer Fallschirm-Moment, dann zurück zur Station

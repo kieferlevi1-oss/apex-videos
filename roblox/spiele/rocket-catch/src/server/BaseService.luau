@@ -710,7 +710,8 @@ local function makePrompt(pad: BasePart, action: string, kind: string, hold: num
 	p.RequiresLineOfSight = false
 	p.Enabled = false
 	p.KeyboardKeyCode = if kind == "Take" then Enum.KeyCode.E else Enum.KeyCode.F
-	p.GamepadKeyCode = if kind == "Take" then Enum.KeyCode.ButtonX else Enum.KeyCode.ButtonY
+	-- Take sieht nur der Besitzer, STEAL nur andere -> beide auf X (Y startet die Rakete)
+	p.GamepadKeyCode = Enum.KeyCode.ButtonX
 	p.UIOffset = if kind == "Take" then Vector2.zero else Vector2.new(0, 70)
 	p:SetAttribute("PromptKind", kind)
 	p.Parent = pad

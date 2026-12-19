@@ -334,6 +334,7 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 		local boostUntil = 0
 		local catches = 0
 		local busy = false -- Minispiel läuft
+		local pending = 0 -- Fänge, die der Server noch prüft
 		local currentZone = ""
 		local finished = false
 		local launchT = os.clock()
@@ -417,7 +418,9 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 					won = playMinigame(sp.Id)
 					busy = false
 				end
+				pending += 1
 				local okCatch, result = call("Catch", plan.Token, th.Index, won)
+				pending -= 1
 				if okCatch and type(result) == "table" then
 					catches += 1
 					catchLabel.Text = "🛸 " .. catches
@@ -437,6 +440,11 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 			end
 			finished = true
 			notify(reason, C.Sub)
+			-- erst landen, wenn alle Fänge bestätigt sind (sonst gingen sie verloren)
+			local waitStart = os.clock()
+			while pending > 0 and os.clock() - waitStart < 4 do
+				task.wait(0.1)
+			end
 			local okLand, summary = call("Land", plan.Token, altitude)
 			RocketModel.SetFlame(rocket, false)
 			-- kurzer Fallschirm-Moment, dann zurück zur Station
