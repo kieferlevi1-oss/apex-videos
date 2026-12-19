@@ -190,6 +190,20 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 	local fuelFill = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 170, 40), Parent = fuelBack })
 	Ui.corner(11).Parent = fuelFill
 	local fuelLabel = Ui.label({ Text = "⛽", Size = UDim2.fromScale(1, 1), Parent = fuelBack })
+	local catchPop = Ui.label({ Text = "", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.new(0.7, 0, 0, 56), TextTransparency = 1, Parent = hud })
+	local catchPopStroke = catchPop:FindFirstChildOfClass("UIStroke")
+	local function popCatch(text: string, color: Color3)
+		catchPop.Text = text
+		catchPop.TextColor3 = color
+		catchPop.TextTransparency = 0
+		catchPop.Size = UDim2.new(0.5, 0, 0, 40)
+		TweenService:Create(catchPop, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = UDim2.new(0.7, 0, 0, 56) }):Play()
+		TweenService:Create(catchPop, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 1.2), { TextTransparency = 1 }):Play()
+		if catchPopStroke then
+			catchPopStroke.Transparency = 0
+			TweenService:Create(catchPopStroke, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 1.2), { Transparency = 1 }):Play()
+		end
+	end
 	local catchLabel = Ui.label({ Text = "🛸 0", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 16, 0.2, -36), Size = UDim2.fromOffset(200, 32), TextXAlignment = Enum.TextXAlignment.Left, Parent = hud })
 
 	-- Minispiel: Nadel läuft hin und her, im grünen Feld drücken
@@ -304,6 +318,14 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 		local camera = Workspace.CurrentCamera
 		camera.CameraType = Enum.CameraType.Scriptable
 		local oldFog = { Lighting.FogColor, Lighting.FogEnd, Lighting.ClockTime }
+		local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+		local oldAtmo = if atmo then { atmo.Color, atmo.Decay, atmo.Density, atmo.Haze } else nil
+		local ccFx = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+		local oldTint = if ccFx then ccFx.TintColor else nil
+
+		-- Fangkreis: zeigt, wie nah man an ein Alien ran muss
+		local beamRing = neon({ Name = "BeamRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, stats.Beam * 2, stats.Beam * 2), Color = Color3.fromRGB(120, 255, 220), Transparency = 0.65, Parent = rocket })
+		local beamEdge = neon({ Name = "BeamEdge", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, stats.Beam * 2 + 0.6, stats.Beam * 2 + 0.6), Color = Color3.fromRGB(200, 255, 245), Transparency = 0.35, Parent = rocket })
 
 		-- Dinge im Flug: Aliens (Server-Plan), Hindernisse, Ringe, Wolken (aus Seed)
 		local things: { Thing } = {}
@@ -424,6 +446,9 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 				if okCatch and type(result) == "table" then
 					catches += 1
 					catchLabel.Text = "🛸 " .. catches
+					local cdef = Config.AlienById[result.Item.Id]
+					local crar = Config.RarityById[cdef.Rarity]
+					popCatch("+ " .. AlienLogic.DisplayName(result.Item) .. "  (" .. crar.Name .. ")", crar.Color)
 					hooks.OnCatch(result)
 				elseif result == "escaped" then
 					notify("💨 It escaped! So close...", C.Red)
@@ -458,6 +483,12 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 				part.Transparency = transparency
 			end
 			Lighting.FogColor, Lighting.FogEnd, Lighting.ClockTime = oldFog[1], oldFog[2], oldFog[3]
+			if atmo and oldAtmo then
+				atmo.Color, atmo.Decay, atmo.Density, atmo.Haze = oldAtmo[1], oldAtmo[2], oldAtmo[3], oldAtmo[4]
+			end
+			if ccFx and oldTint then
+				ccFx.TintColor = oldTint
+			end
 			hud.Visible = false
 			mini.Visible = false
 			camera.CameraType = Enum.CameraType.Custom
@@ -487,6 +518,25 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 			local tilt = CFrame.Angles(mv.Z * 0.25, 0, -mv.X * 0.3)
 			local pos = origin + Vector3.new(x, altitude, z)
 			rocket:PivotTo(CFrame.new(pos) * tilt)
+			-- Fangkreis liegt flach unter der Rakete und pulsiert leicht
+			local ringCf = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))
+			beamRing.CFrame = ringCf
+			beamEdge.CFrame = ringCf
+			beamEdge.Transparency = 0.35 + math.sin(os.clock() * 6) * 0.15
+
+			-- Himmel wird mit der Höhe dunkler (Wolken hell, Stratosphäre Gewitter-Lila, darüber Weltraum)
+			local skyT = math.clamp(altitude / 2600, 0, 1)
+			local zNow = AlienLogic.ZoneAt(altitude)
+			if atmo then
+				atmo.Color = Color3.fromRGB(200, 225, 255):Lerp(zNow.Sky, skyT)
+				atmo.Decay = Color3.fromRGB(110, 150, 200):Lerp(zNow.Fog, skyT)
+				atmo.Density = 0.25 + skyT * 0.2
+				atmo.Haze = 1 + skyT * 1.5
+			end
+			if ccFx then
+				ccFx.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(190, 195, 255), skyT)
+			end
+			Lighting.ClockTime = 14 + skyT * 3.8
 			local camPos = pos + Vector3.new(0, -16, 34)
 			camPos = Vector3.new(camPos.X, math.max(camPos.Y, origin.Y - 4), camPos.Z) -- nie unter den Boden
 			camera.CFrame = CFrame.lookAt(camPos, pos + Vector3.new(0, 14, 0))
@@ -502,7 +552,6 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 				TweenService:Create(zoneLabel, TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 1.5), { TextTransparency = 1 }):Play()
 				Lighting.FogColor = zoneDef.Fog
 				Lighting.FogEnd = 900
-				Lighting.ClockTime = if zoneDef.Id == "Clouds" then 14 else 17.6
 				hooks.OnZone(zoneDef.Id)
 			end
 
@@ -529,6 +578,31 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 							local m = th.Model
 							if m and m:IsA("Model") then
 								m:PivotTo(CFrame.new(tpos + Vector3.new(0, math.sin(now * 2 + th.Alt) * 0.8, 0)) * CFrame.Angles(0, now + th.Alt, 0))
+							end
+							if m and m:IsA("Model") and not m:GetAttribute("Tagged") and dist <= stats.Beam * 4 then
+								m:SetAttribute("Tagged", true)
+								local adef = Config.AlienById[plan.Plan[th.Index :: number].Id]
+								local rar = Config.RarityById[adef.Rarity]
+								local hl = Instance.new("Highlight")
+								hl.FillTransparency = 0.75
+								hl.FillColor = rar.Color
+								hl.OutlineColor = rar.Color
+								hl.Parent = m
+								local tag = Instance.new("BillboardGui")
+								tag.Size = UDim2.fromOffset(220, 46)
+								tag.StudsOffset = Vector3.new(0, 4, 0)
+								tag.AlwaysOnTop = true
+								tag.Adornee = m.PrimaryPart
+								local tl = Instance.new("TextLabel")
+								tl.BackgroundTransparency = 1
+								tl.Size = UDim2.fromScale(1, 1)
+								tl.Font = Enum.Font.FredokaOne
+								tl.TextScaled = true
+								tl.TextColor3 = rar.Color
+								tl.TextStrokeTransparency = 0
+								tl.Text = adef.Name .. "\n" .. rar.Name
+								tl.Parent = tag
+								tag.Parent = m
 							end
 							if dist <= stats.Beam and not busy and catches < f.MaxCatchesPerFlight then
 								catchAlien(th)

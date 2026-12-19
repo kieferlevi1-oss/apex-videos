@@ -30,8 +30,10 @@ function RocketModel.Build(rocketId: string): Model
 	model.Name = "Rocket"
 	local up = CFrame.Angles(0, 0, math.rad(90)) -- Zylinder zeigen sonst seitwärts
 
-	local body = make(model, { Name = "Body", Shape = Enum.PartType.Cylinder, Size = Vector3.new(9, 4.4, 4.4), CFrame = up, Color = def.Body })
-	model.PrimaryPart = body
+	-- Unsichtbarer, gerader Anker: PivotTo dreht sonst den (seitlich gedrehten) Zylinder zurück und die Rakete liegt waagerecht
+	local root = make(model, { Name = "Root", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(), Transparency = 1, CastShadow = false })
+	model.PrimaryPart = root
+	make(model, { Name = "Body", Shape = Enum.PartType.Cylinder, Size = Vector3.new(9, 4.4, 4.4), CFrame = up, Color = def.Body })
 	make(model, { Name = "Nose", Shape = Enum.PartType.Ball, Size = Vector3.new(4.4, 4.4, 4.4), CFrame = CFrame.new(0, 4.5, 0), Color = def.Trim })
 	make(model, { Name = "Tip", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2.4, 1.2, 1.2), CFrame = CFrame.new(0, 7, 0) * up, Color = def.Trim })
 	make(model, { Name = "Stripe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 4.6, 4.6), CFrame = CFrame.new(0, 1.5, 0) * up, Color = def.Trim, Material = Enum.Material.Neon })
