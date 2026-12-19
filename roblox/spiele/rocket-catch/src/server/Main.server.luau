@@ -102,5 +102,32 @@ Players.PlayerRemoving:Connect(function(player)
 	State.Remove(player)
 end)
 
+-- Nur in Roblox Studio: Test-Schalter für Claude/Tests (Geld, Fabrik-Stufen setzen).
+-- Im echten Spiel existiert das nicht.
+if game:GetService("RunService"):IsStudio() then
+	local dev = Instance.new("BindableFunction")
+	dev.Name = "RocketCatchDev"
+	dev.OnInvoke = function(command: string, arg: any): any
+		local player = Players:GetPlayers()[1]
+		local profile = if player then Data.Get(player) else nil
+		if not player or not profile then
+			return "no player"
+		end
+		if command == "cash" then
+			profile.Cash = tonumber(arg) or profile.Cash
+		elseif command == "factory" and type(arg) == "table" then
+			for id, level in arg do
+				if Config.MachineById[id] then
+					profile.Factory[id] = level
+				end
+			end
+			FactoryService.Assign(player)
+		end
+		State.MarkDirty(player)
+		return "ok"
+	end
+	dev.Parent = game:GetService("ServerStorage")
+end
+
 -- Damit AlienLogic beim Start einmal geladen und geprüft wird
 assert(AlienLogic.RebirthCost(0) == Config.Rebirth.BaseCost, "Konfiguration fehlerhaft")

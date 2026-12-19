@@ -10,7 +10,7 @@ local Config = {}
 Config.GameName = "Launch a Rocket, Catch Aliens"
 Config.ShortName = "Rocket Catch"
 Config.DataStoreName = "RocketCatch_v1"
-Config.Version = "0.2.0"
+Config.Version = "0.2.1"
 
 ------------------------------------------------------------------------
 -- Wirtschaft

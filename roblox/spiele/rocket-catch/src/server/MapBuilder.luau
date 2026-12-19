@@ -294,7 +294,7 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 	local factBack = side * (PLOT_FRONT + PLOT_D + FACT_D)
 	part({ Name = "FactoryFloor", Parent = model, Size = Vector3.new(PLOT_W, 1, FACT_D), CFrame = CFrame.new(cx, 0, factZ), Color = Color3.fromRGB(70, 74, 86), Material = Enum.Material.Concrete })
 	for _, x in { -24, -8, 8, 24 } do
-		part({ Name = "FloorLine", Parent = model, Size = Vector3.new(0.6, 0.2, FACT_D - 4), CFrame = CFrame.new(cx + x, 0.55, factZ), Color = Color3.fromRGB(255, 200, 40), Material = Enum.Material.Neon, CanCollide = false })
+		part({ Name = "FloorLine", Parent = model, Size = Vector3.new(0.4, 0.2, FACT_D - 4), CFrame = CFrame.new(cx + x, 0.55, factZ), Color = Color3.fromRGB(95, 100, 115), Material = Enum.Material.SmoothPlastic, CanCollide = false })
 	end
 	part({ Name = "FactoryWall", Parent = model, Size = Vector3.new(PLOT_W, WALL_H + 3, 2), CFrame = CFrame.new(cx, (WALL_H + 3) / 2, factBack), Color = DARK, Material = Enum.Material.Metal })
 	for _, dir in { -1, 1 } do
@@ -302,6 +302,21 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 		part({ Name = "Trim", Parent = model, Size = Vector3.new(2.4, 0.6, FACT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, WALL_H + 3.3, factZ), Color = accent, Material = Enum.Material.Neon })
 	end
 	part({ Name = "Trim", Parent = model, Size = Vector3.new(PLOT_W + 2, 0.6, 2.4), CFrame = CFrame.new(cx, WALL_H + 3.3, factBack), Color = accent, Material = Enum.Material.Neon })
+	-- Hallenlampen an zwei Trägern
+	for _, lz in { 18, 44 } do
+		part({ Name = "Girder", Parent = model, Size = Vector3.new(PLOT_W, 1.2, 1.4), CFrame = CFrame.new(cx, WALL_H + 9.9, side * (PLOT_FRONT + PLOT_D + lz)), Color = DARK, Material = Enum.Material.Metal })
+		for _, dir in { -1, 1 } do
+			part({ Name = "GirderPost", Parent = model, Size = Vector3.new(1.4, 7, 1.4), CFrame = CFrame.new(cx + dir * (PLOT_W / 2 - 0.7), WALL_H + 6.5, side * (PLOT_FRONT + PLOT_D + lz)), Color = DARK, Material = Enum.Material.Metal })
+		end
+	end
+	for _, lp in { Vector2.new(-16, 18), Vector2.new(16, 18), Vector2.new(-16, 44), Vector2.new(16, 44) } do
+		local lamp = part({ Name = "Lamp", Parent = model, Size = Vector3.new(4, 0.6, 4), CFrame = CFrame.new(cx + lp.X, WALL_H + 9, side * (PLOT_FRONT + PLOT_D + lp.Y)), Color = Color3.fromRGB(255, 240, 210), Material = Enum.Material.Neon, CanCollide = false })
+		local light = Instance.new("PointLight")
+		light.Range = 30
+		light.Brightness = 1.4
+		light.Color = Color3.fromRGB(255, 235, 200)
+		light.Parent = lamp
+	end
 	for _, dir in { -1, 1 } do
 		part({ Name = "WallSide", Parent = model, Size = Vector3.new(2, WALL_H, PLOT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, WALL_H / 2, centerZ), Color = wall, Material = Enum.Material.Metal })
 		part({ Name = "Trim", Parent = model, Size = Vector3.new(2.4, 0.6, PLOT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, WALL_H + 0.3, centerZ), Color = accent, Material = Enum.Material.Neon })

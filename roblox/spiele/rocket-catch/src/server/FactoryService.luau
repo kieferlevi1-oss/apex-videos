@@ -85,7 +85,7 @@ local function padPos(m: Machine): Vector2
 end
 
 -- Baut das Modell einer Maschine. ghost = Hologramm der nächsten Maschine.
-local function buildMachine(fp: FPlot, m: Machine, level: number, ghost: boolean): Model
+local function buildMachine(fp: FPlot, m: Machine, level: number, ghost: boolean, dim: boolean?): Model
 	local world = fp.Info.World
 	local model = Instance.new("Model")
 	model.Name = m.Id
@@ -132,7 +132,7 @@ local function buildMachine(fp: FPlot, m: Machine, level: number, ghost: boolean
 		for _, dz in { -3.2, 3.2 } do
 			part(model, { Name = "Post", Size = Vector3.new(1, 6, 1), CFrame = at(0, 3, dz), Color = DARK })
 		end
-		part(model, { Name = "Pipe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(12, 2, 2), CFrame = at(0, 12, -4) * CFrame.Angles(math.rad(50), 0, 0) * VERTICAL, Color = c, Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false })
+		part(model, { Name = "Pipe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(4, 2, 2), CFrame = at(0, 11.5, 0) * VERTICAL, Color = c, Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false })
 	elseif m.Kind == "Turbo" then
 		top = part(model, { Name = "Core", Shape = Enum.PartType.Cylinder, Size = Vector3.new(9, 5, 5), CFrame = at(0, 4.5, 0) * VERTICAL, Color = Color3.fromRGB(80, 85, 100) })
 		for i = 1, 3 do
@@ -165,14 +165,18 @@ local function buildMachine(fp: FPlot, m: Machine, level: number, ghost: boolean
 	if ghost then
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") and d.Transparency < 1 then
-				d.Material = Enum.Material.ForceField
-				d.Color = m.Color
-				d.Transparency = 0.2
+				d.Material = if dim then Enum.Material.Glass else Enum.Material.ForceField
+				d.Color = if dim then Color3.fromRGB(120, 130, 150) else m.Color
+				d.Transparency = if dim then 0.85 else 0.2
 				d.CanCollide = false
 				d.CastShadow = false
 			end
 		end
-		label(top, "🔒 " .. m.Icon .. " " .. m.Name, UDim2.fromScale(10, 2), Vector3.new(0, 4, 0), m.Color, 60)
+		if dim then
+			label(top, "🔒 " .. m.Name .. "  " .. Format.Cash(m.Cost), UDim2.fromScale(8, 1.6), Vector3.new(0, 3, 0), Color3.fromRGB(170, 175, 190), 45)
+		else
+			label(top, "🔓 NEXT: " .. m.Icon .. " " .. m.Name, UDim2.fromScale(10, 2), Vector3.new(0, 4, 0), m.Color, 60)
+		end
 	else
 		local lvlText = if m.Max > 1 then "  Lv " .. level else ""
 		label(top, m.Icon .. " " .. m.Name .. lvlText, UDim2.fromScale(10, 2), Vector3.new(0, 4, 0), Color3.new(1, 1, 1), 60)
@@ -242,6 +246,8 @@ local function render(fp: FPlot)
 			buildMachine(fp, m, level, false)
 		elseif nextM == m then
 			buildMachine(fp, m, 0, true)
+		elseif fp.Owner then
+			buildMachine(fp, m, 0, true, true) -- spätere Maschinen als blasse Vorschau
 		end
 		local up = fp.UpPads[m.Id]
 		if up then
@@ -458,7 +464,7 @@ function FactoryService.Init(map: MapBuilder.MapInfo)
 		end)
 		for _, m in Config.Factory.Machines do
 			if m.Max > 1 then
-				local pad = part(info.Model, { Name = "FactoryUpgrade_" .. m.Id, Size = Vector3.new(5, 0.5, 5), Color = Color3.fromRGB(255, 160, 40), Material = Enum.Material.Neon, CanCollide = false })
+				local pad = part(info.Model, { Name = "FactoryUpgrade_" .. m.Id, Size = Vector3.new(5, 0.5, 5), Color = Color3.fromRGB(255, 110, 30), Material = Enum.Material.Neon, CanCollide = false })
 				placePad(fp, pad, padPos(m))
 				local lbl = label(pad, "", UDim2.fromScale(7, 2.4), Vector3.new(0, 3.5, 0), GREEN, 40)
 				fp.UpPads[m.Id] = { Pad = pad, Label = lbl }
