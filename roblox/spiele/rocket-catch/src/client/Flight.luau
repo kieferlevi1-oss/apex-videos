@@ -527,16 +527,16 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 			-- Himmel wird mit der Höhe dunkler (Wolken hell, Stratosphäre Gewitter-Lila, darüber Weltraum)
 			local skyT = math.clamp(altitude / 2600, 0, 1)
 			local zNow = AlienLogic.ZoneAt(altitude)
-			if atmo then
-				atmo.Color = Color3.fromRGB(200, 225, 255):Lerp(zNow.Sky, skyT)
-				atmo.Decay = Color3.fromRGB(110, 150, 200):Lerp(zNow.Fog, skyT)
-				atmo.Density = 0.25 + skyT * 0.2
-				atmo.Haze = 1 + skyT * 1.5
+			if atmo and oldAtmo then
+				atmo.Color = oldAtmo[1]:Lerp(zNow.Sky, skyT)
+				atmo.Decay = oldAtmo[2]:Lerp(zNow.Fog, skyT)
+				atmo.Density = oldAtmo[3] + skyT * 0.15
+				atmo.Haze = oldAtmo[4] + skyT * 1
 			end
 			if ccFx then
-				ccFx.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(190, 195, 255), skyT)
+				ccFx.TintColor = (oldTint or Color3.new(1, 1, 1)):Lerp(Color3.fromRGB(190, 195, 255), skyT)
 			end
-			Lighting.ClockTime = 14 + skyT * 3.8
+			Lighting.ClockTime = oldFog[3] + skyT * 0.6 -- vom Sonnenuntergang in die Nacht
 			local camPos = pos + Vector3.new(0, -16, 34)
 			camPos = Vector3.new(camPos.X, math.max(camPos.Y, origin.Y - 4), camPos.Z) -- nie unter den Boden
 			camera.CFrame = CFrame.lookAt(camPos, pos + Vector3.new(0, 14, 0))

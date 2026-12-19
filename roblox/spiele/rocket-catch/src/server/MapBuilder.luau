@@ -87,17 +87,24 @@ local function billboard(adornee: BasePart, text: string, size: UDim2, offset: V
 	return t
 end
 
+-- Sonnenuntergang mit Sternen über der Basis (Goats Wunsch 19.12.)
 local function setupLighting()
-	Lighting.ClockTime = 14.5
-	Lighting.Brightness = 2.2
-	Lighting.ColorShift_Top = Color3.fromRGB(30, 22, 8)
+	Lighting.ClockTime = 17.95
+	Lighting.GeographicLatitude = 35
+	Lighting.Brightness = 3.2
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 140, 60)
+	Lighting.ColorShift_Bottom = Color3.fromRGB(90, 40, 120)
+	Lighting.Ambient = Color3.fromRGB(110, 90, 130)
+	Lighting.OutdoorAmbient = Color3.fromRGB(180, 150, 190)
 	Lighting.EnvironmentDiffuseScale = 0.5
 	Lighting.EnvironmentSpecularScale = 0.5
 	local atmosphere = Instance.new("Atmosphere")
-	atmosphere.Density = 0.25
-	atmosphere.Haze = 1
-	atmosphere.Color = Color3.fromRGB(200, 225, 255)
-	atmosphere.Decay = Color3.fromRGB(110, 150, 200)
+	atmosphere.Density = 0.3
+	atmosphere.Haze = 0 -- sonst verschwinden die Sterne im Dunst
+	atmosphere.Glare = 0.8
+	atmosphere.Offset = 0.1
+	atmosphere.Color = Color3.fromRGB(210, 120, 200)
+	atmosphere.Decay = Color3.fromRGB(255, 130, 80)
 	atmosphere.Parent = Lighting
 	local bloom = Instance.new("BloomEffect")
 	bloom.Intensity = 0.35
@@ -105,15 +112,24 @@ local function setupLighting()
 	bloom.Threshold = 1.9
 	bloom.Parent = Lighting
 	local cc = Instance.new("ColorCorrectionEffect")
-	cc.Saturation = 0.18
+	cc.Saturation = 0.3
+	cc.TintColor = Color3.fromRGB(255, 235, 250)
 	cc.Contrast = 0.06
 	cc.Parent = Lighting
 	local rays = Instance.new("SunRaysEffect")
 	rays.Intensity = 0.06
 	rays.Spread = 0.6
 	rays.Parent = Lighting
-	if not Lighting:FindFirstChildOfClass("Sky") then
-		Instance.new("Sky").Parent = Lighting
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	if not sky then
+		sky = Instance.new("Sky")
+		sky.Parent = Lighting
+	end
+	if sky then
+		sky.StarCount = 6000
+		sky.CelestialBodiesShown = true
+		sky.SunAngularSize = 14
+		sky.MoonAngularSize = 9
 	end
 end
 
@@ -433,12 +449,10 @@ local function buildZorp(cf: CFrame): Model
 end
 
 local function setupSky()
-	Lighting.ClockTime = 14
-	Lighting.Brightness = 2.4
 	Lighting.EnvironmentDiffuseScale = 0.5
 	Lighting.EnvironmentSpecularScale = 0.5
 	local clouds = Instance.new("Clouds")
-	clouds.Cover = 0.5
+	clouds.Cover = 0.3
 	clouds.Density = 0.45
 	clouds.Parent = Workspace.Terrain
 end
