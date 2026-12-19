@@ -32,6 +32,21 @@ local function loadModule(name)
 	return result
 end
 
+-- Spiele mit eigenen Tests (z. B. spiele/rocket-catch/tests/logic.luau) laufen hier.
+-- Die Datei bekommt loadModule und gibt die Anzahl der Fehler zurück.
+local ownTests = gameDir .. "/tests/logic.luau"
+if fs.isFile(ownTests) then
+	local env = setmetatable({ loadModule = loadModule }, { __index = _G })
+	local run = luau.load(fs.readFile(ownTests), { debugName = "tests", environment = env })
+	local failed = run()
+	if failed > 0 then
+		print(failed .. " Test(s) fehlgeschlagen")
+		process.exit(1)
+	end
+	print("Alle Tests bestanden")
+	process.exit(0)
+end
+
 local Config = loadModule("Config")
 local Format = loadModule("Format")
 local FishLogic = loadModule("FishLogic")
