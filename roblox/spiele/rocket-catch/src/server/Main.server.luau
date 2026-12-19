@@ -21,9 +21,11 @@ local MonetizationService = require(script.Parent.MonetizationService)
 local EventService = require(script.Parent.EventService)
 local ProgressService = require(script.Parent.ProgressService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
+local FactoryService = require(script.Parent.FactoryService)
 
 local map = MapBuilder.Build()
 BaseService.Init(map)
+FactoryService.Init(map)
 FlightService.Init()
 ShopService.Init()
 RewardService.Init()
@@ -70,6 +72,7 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 
+	FactoryService.Assign(player)
 	MonetizationService.LoadPasses(player)
 	offlineEarnings(player, profile)
 	RewardService.OnJoin(player)
@@ -94,6 +97,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	BaseService.Release(player)
+	FactoryService.Release(player)
 	Data.Release(player)
 	State.Remove(player)
 end)

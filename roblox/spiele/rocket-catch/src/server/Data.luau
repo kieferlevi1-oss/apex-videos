@@ -42,6 +42,8 @@ export type Profile = {
 	Awards: { [string]: boolean }, -- abgeholte Auszeichnungen
 	Parts: { [string]: number }, -- Raketen-Bauteile (Werkbank)
 	PensBuilt: number, -- per Bau-Knopf gebaute Gehege
+	Factory: { [string]: number }, -- Alien-Fabrik: Maschinen-Stufen
+	FactoryMade: number, -- Aliens aus der Fabrik insgesamt
 	BestAltitude: number,
 	Flights: number,
 	StarterSeenAt: number, -- wann das Starter-Angebot zuerst gezeigt wurde
@@ -95,6 +97,8 @@ local function newProfile(): Profile
 		Awards = {},
 		Parts = {},
 		PensBuilt = 0,
+		Factory = {},
+		FactoryMade = 0,
 		BestAltitude = 0,
 		Flights = 0,
 		StarterSeenAt = 0,
@@ -139,6 +143,7 @@ local NUMBER_FIELDS = {
 	"Steals",
 	"PlaySeconds",
 	"PensBuilt",
+	"FactoryMade",
 	"BestAltitude",
 	"Flights",
 	"StarterSeenAt",
@@ -170,7 +175,7 @@ local function reconcile(saved: any): Profile
 			end
 		end
 	end
-	for _, field in { "AlienCount", "AlienBest", "Parts" } do
+	for _, field in { "AlienCount", "AlienBest", "Parts", "Factory" } do
 		if type(saved[field]) == "table" then
 			for k, v in saved[field] do
 				if type(k) == "string" and type(v) == "number" and v == v then

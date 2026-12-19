@@ -99,6 +99,13 @@ local function buildObstacle(kind: string): Model
 			neon({ Name = "Bolt", Size = Vector3.new(0.8, 3.2, 0.8), CFrame = CFrame.new(if i % 2 == 0 then -0.6 else 0.6, i * 2.6 - 4, 0) * CFrame.Angles(0, 0, math.rad(if i % 2 == 0 then 25 else -25)), Color = Color3.fromRGB(255, 240, 90), Parent = m })
 		end
 		neon({ Name = "Cloud", Shape = Enum.PartType.Ball, Size = Vector3.new(6, 3, 6), CFrame = CFrame.new(0, 5, 0), Color = Color3.fromRGB(80, 85, 110), Material = Enum.Material.SmoothPlastic, Parent = m })
+	elseif kind == "Junk" then
+		-- Weltraumschrott: kaputter Satellit mit Solarflügel
+		local box = neon({ Name = "Box", Size = Vector3.new(3, 3, 3), CFrame = CFrame.Angles(0.4, 0.7, 0.2), Color = Color3.fromRGB(150, 150, 160), Material = Enum.Material.DiamondPlate, Parent = m })
+		for _, side in { -1, 1 } do
+			neon({ Name = "Panel", Size = Vector3.new(0.3, 2.4, 4), CFrame = box.CFrame * CFrame.new(0, 0, side * 3.5), Color = Color3.fromRGB(40, 70, 160), Material = Enum.Material.Glass, Parent = m })
+		end
+		neon({ Name = "Blink", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.8, CFrame = box.CFrame * CFrame.new(0, 1.8, 0), Color = Color3.fromRGB(255, 60, 60), Parent = m })
 	else
 		-- "Bird": grummeliger Vogel mit Flügeln
 		local body = neon({ Name = "Body", Shape = Enum.PartType.Ball, Size = Vector3.new(3.6, 3, 3), Color = Color3.fromRGB(110, 80, 60), Material = Enum.Material.SmoothPlastic, Parent = m })
@@ -525,7 +532,7 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 			beamEdge.Transparency = 0.35 + math.sin(os.clock() * 6) * 0.15
 
 			-- Himmel wird mit der Höhe dunkler (Wolken hell, Stratosphäre Gewitter-Lila, darüber Weltraum)
-			local skyT = math.clamp(altitude / 2600, 0, 1)
+			local skyT = math.clamp(altitude / 4200, 0, 1)
 			local zNow = AlienLogic.ZoneAt(altitude)
 			if atmo and oldAtmo then
 				atmo.Color = oldAtmo[1]:Lerp(zNow.Sky, skyT)
@@ -536,7 +543,7 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 			if ccFx then
 				ccFx.TintColor = (oldTint or Color3.new(1, 1, 1)):Lerp(Color3.fromRGB(190, 195, 255), skyT)
 			end
-			Lighting.ClockTime = oldFog[3] + skyT * 0.6 -- vom Sonnenuntergang in die Nacht
+			Lighting.ClockTime = oldFog[3] + skyT * 1.2 -- vom Sonnenuntergang in die Nacht
 			local camPos = pos + Vector3.new(0, -16, 34)
 			camPos = Vector3.new(camPos.X, math.max(camPos.Y, origin.Y - 4), camPos.Z) -- nie unter den Boden
 			camera.CFrame = CFrame.lookAt(camPos, pos + Vector3.new(0, 14, 0))

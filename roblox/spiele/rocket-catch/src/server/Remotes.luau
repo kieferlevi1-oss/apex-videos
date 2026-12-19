@@ -41,6 +41,7 @@ local Remotes = {
 	ClaimAward = func("ClaimAward"), -- (awardId) -> ok, message
 	OpenCapsule = func("OpenCapsule"), -- () -> ok, message
 	TutorialDone = event("TutorialDone"),
+	FactoryItem = event("FactoryItem"), -- Server -> alle: (plotIndex, towerId, alienId, w, m, kept, text)
 }
 
 folder.Parent = ReplicatedStorage

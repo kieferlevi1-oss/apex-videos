@@ -23,6 +23,7 @@ local Flight = require(script.Parent.Flight)
 local Atlas = require(script.Parent.Atlas)
 local Progress = require(script.Parent.Progress)
 local Zorp = require(script.Parent.Zorp)
+local FactoryFx = require(script.Parent.FactoryFx)
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -466,6 +467,7 @@ end
 -- Atlas
 ------------------------------------------------------------------------
 local drawBook = Atlas.Init(indexPanel)
+FactoryFx.Init()
 local function renderIndex()
 	if S then
 		drawBook(S)

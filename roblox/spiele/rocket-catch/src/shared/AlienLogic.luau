@@ -23,6 +23,8 @@ export type RollContext = {
 	SeasonMutationChance: number?,
 	TomBoost: number?,
 	ForcedRarity: string?, -- erster Fang: garantiert Rare
+	Factory: boolean?, -- Wurf aus der Alien-Fabrik (Fabrik-Aliens möglich)
+	MutationMult: number?, -- Mutations-Scanner / Galaxy Core
 }
 
 -- Ein Alien, das beim Flug in der Luft schwebt (vom Server vorab gewürfelt)
@@ -131,10 +133,10 @@ end
 ------------------------------------------------------------------------
 -- Würfeln
 ------------------------------------------------------------------------
-local function aliensOf(rarity: string, zoneId: string?): { Config.AlienDef }
+local function aliensOf(rarity: string, zoneId: string?, factory: boolean?): { Config.AlienDef }
 	local list = {}
 	for _, a in Config.Aliens do
-		if a.Rarity == rarity and (zoneId == nil or a.Zone == zoneId) then
+		if a.Rarity == rarity and (zoneId == nil or a.Zone == zoneId) and (factory or not a.Factory) then
 			table.insert(list, a)
 		end
 	end
@@ -142,10 +144,10 @@ local function aliensOf(rarity: string, zoneId: string?): { Config.AlienDef }
 end
 
 -- Gewichtete Seltenheits-Tabelle für eine Zone. Nur Seltenheiten, die es dort gibt.
-function AlienLogic.RarityWeights(zoneId: string, luck: number, tomBoost: number?): { { Rarity: string, Weight: number } }
+function AlienLogic.RarityWeights(zoneId: string, luck: number, tomBoost: number?, factory: boolean?): { { Rarity: string, Weight: number } }
 	local available: { [string]: boolean } = {}
 	for _, a in Config.Aliens do
-		if a.Zone == zoneId then
+		if a.Zone == zoneId and (factory or not a.Factory) then
 			available[a.Rarity] = true
 		end
 	end
@@ -223,7 +225,7 @@ function AlienLogic.RollMutation(ctx: RollContext, rng: Rng): string
 	-- Von selten zu häufig, damit seltene Mutationen nicht von häufigen verdeckt werden
 	for i = #Config.Mutations, 1, -1 do
 		local m = Config.Mutations[i]
-		if m.Chance > 0 and (m.Zone == nil or m.Zone == ctx.Zone) and rng() < m.Chance then
+		if m.Chance > 0 and (m.Zone == nil or m.Zone == ctx.Zone) and rng() < m.Chance * (ctx.MutationMult or 1) then
 			return m.Id
 		end
 	end
@@ -232,8 +234,8 @@ end
 
 -- Würfelt ein Alien. Gibt Id, Größen-Index und Mutation zurück.
 function AlienLogic.Roll(ctx: RollContext, rng: Rng): (string, number, string)
-	local rarity = ctx.ForcedRarity or pickWeighted(AlienLogic.RarityWeights(ctx.Zone, ctx.Luck, ctx.TomBoost), rng)
-	local pool = aliensOf(rarity, ctx.Zone)
+	local rarity = ctx.ForcedRarity or pickWeighted(AlienLogic.RarityWeights(ctx.Zone, ctx.Luck, ctx.TomBoost, ctx.Factory), rng)
+	local pool = aliensOf(rarity, ctx.Zone, ctx.Factory)
 	if #pool == 0 then
 		pool = aliensOf(rarity, nil)
 	end
@@ -255,7 +257,7 @@ function AlienLogic.RollCapsule(rng: Rng): (string, number)
 	local rarity = pickWeighted(entries, rng)
 	local pool = {}
 	for _, a in Config.Aliens do
-		if a.Rarity == rarity and Config.ZoneById[a.Zone].Enabled then
+		if a.Rarity == rarity and Config.ZoneById[a.Zone].Enabled and not a.Factory then
 			table.insert(pool, a)
 		end
 	end
@@ -393,6 +395,78 @@ function AlienLogic.RebirthCost(rebirths: number): number
 end
 
 ------------------------------------------------------------------------
+-- Alien-Fabrik. factory = { [machineId]: Stufe } (0/nil = nicht gebaut)
+------------------------------------------------------------------------
+function AlienLogic.MachineLevel(factory: { [string]: number }, id: string): number
+	return factory[id] or 0
+end
+
+function AlienLogic.MachinesBuilt(factory: { [string]: number }): number
+	local n = 0
+	for _, m in Config.Factory.Machines do
+		if (factory[m.Id] or 0) > 0 then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Nächste Maschine, die gebaut werden kann (feste Reihenfolge), oder nil
+function AlienLogic.NextMachine(factory: { [string]: number }): Config.Machine?
+	for _, m in Config.Factory.Machines do
+		if (factory[m.Id] or 0) <= 0 then
+			return m
+		end
+	end
+	return nil
+end
+
+-- Preis für die nächste Stufe (Stufe 0 -> 1 = Bauen)
+function AlienLogic.MachineCost(id: string, level: number): number
+	local m = Config.MachineById[id]
+	if level <= 0 then
+		return m.Cost
+	end
+	local f = Config.Factory
+	return math.floor(m.Cost * f.UpgradeFactor * f.UpgradeGrowth ^ (level - 1))
+end
+
+-- Sekunden pro Alien für einen Turm
+function AlienLogic.TowerInterval(factory: { [string]: number }, id: string): number
+	local m = Config.MachineById[id]
+	local f = Config.Factory
+	local level = factory[id] or 0
+	local speed = (1 + f.TurboPerLevel * (factory.turbo or 0)) * (if (factory.belt or 0) > 0 then f.BeltSpeed else 1)
+	return (m.Interval or 10) * (1 - f.TowerSpeedPerLevel) ^ math.max(level - 1, 0) / speed
+end
+
+function AlienLogic.FactoryLuck(factory: { [string]: number }): number
+	local f = Config.Factory
+	return f.Luck * (1 + f.LabPerLevel * (factory.lab or 0)) * (1 + f.CoreLuckPerLevel * (factory.core or 0))
+end
+
+function AlienLogic.FactoryMutationMult(factory: { [string]: number }): number
+	local f = Config.Factory
+	return (1 + f.ScannerPerLevel * (factory.scanner or 0)) * (1 + f.CoreMutationPerLevel * (factory.core or 0))
+end
+
+function AlienLogic.FactorySellMult(factory: { [string]: number }): number
+	local f = Config.Factory
+	return f.SellMult * (1 + f.PackerPerLevel * (factory.packer or 0))
+end
+
+-- Ab welcher Seltenheit (Rang) ein Fabrik-Alien behalten statt verkauft wird
+function AlienLogic.FactoryKeepRank(factory: { [string]: number }): number
+	local sorter = factory.sorter or 0
+	if sorter >= 2 then
+		return 2
+	elseif sorter >= 1 then
+		return 3
+	end
+	return Config.Factory.KeepRank
+end
+
+------------------------------------------------------------------------
 -- Auszeichnungen. data = Profil (Server) oder Spielstand (Client)
 ------------------------------------------------------------------------
 function AlienLogic.AwardProgress(data: any, award: Config.Award): number
@@ -408,6 +482,8 @@ function AlienLogic.AwardProgress(data: any, award: Config.Award): number
 		return data.BestAltitude
 	elseif award.Stat == "Built" then
 		return data.PensBuilt
+	elseif award.Stat == "Factory" then
+		return AlienLogic.MachinesBuilt(data.Factory or {})
 	end
 	local n = 0
 	if award.Stat == "Species" then

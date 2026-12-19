@@ -28,6 +28,8 @@ export type PlotInfo = {
 	SignLabel: TextLabel,
 	LaunchPad: BasePart,
 	RocketCFrame: CFrame,
+	World: (number, number, number) -> Vector3, -- lokale Station-Koordinaten -> Welt
+	FactoryLabel: TextLabel,
 	SpawnCFrame: CFrame,
 	Min: Vector2,
 	Max: Vector2,
@@ -42,6 +44,8 @@ export type MapInfo = {
 -- Maße
 local PLOT_W = 64
 local PLOT_D = 76
+local FACT_D = 60 -- Alien-Fabrik hinter der Station
+local DOOR_W = 12
 local PLOT_FRONT = 40 -- Abstand der Stationen von der Mittelstraße
 local PLOT_XS = { -144, -48, 48, 144 }
 local WALL_H = 7
@@ -273,7 +277,31 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 
 	-- Wände (niedrig, damit man die Station von außen sieht)
 	local wall = Color3.fromRGB(225, 230, 240)
-	part({ Name = "WallBack", Parent = model, Size = Vector3.new(PLOT_W, WALL_H, 2), CFrame = CFrame.new(cx, WALL_H / 2, backZ), Color = wall, Material = Enum.Material.Metal })
+	-- Rückwand mit Tor zur Fabrik
+	for _, dir in { -1, 1 } do
+		local seg = (PLOT_W - DOOR_W) / 2
+		part({ Name = "WallBack", Parent = model, Size = Vector3.new(seg, WALL_H, 2), CFrame = CFrame.new(cx + dir * (DOOR_W / 2 + seg / 2), WALL_H / 2, backZ), Color = wall, Material = Enum.Material.Metal })
+	end
+	part({ Name = "DoorFrame", Parent = model, Size = Vector3.new(DOOR_W + 2, 2, 2.4), CFrame = CFrame.new(cx, WALL_H + 4, backZ), Color = DARK, Material = Enum.Material.Metal })
+	for _, dir in { -1, 1 } do
+		part({ Name = "DoorPost", Parent = model, Size = Vector3.new(1.6, WALL_H + 5, 2.4), CFrame = CFrame.new(cx + dir * (DOOR_W / 2 + 0.8), (WALL_H + 5) / 2, backZ), Color = DARK, Material = Enum.Material.Metal })
+	end
+	local doorSign = part({ Name = "FactorySign", Parent = model, Size = Vector3.new(DOOR_W, 2, 0.4), CFrame = CFrame.new(cx, WALL_H + 4, backZ - side * 1.3), Color = Color3.fromRGB(255, 180, 40), Material = Enum.Material.Neon, CanCollide = false })
+	local factoryLabel = billboard(doorSign, "🏭 ALIEN FACTORY", UDim2.fromScale(10, 2), Vector3.zero, Color3.new(1, 1, 1), 90)
+
+	-- Fabrikhalle: Boden, Wände (geschlossen, nur durch die Station erreichbar)
+	local factZ = side * (PLOT_FRONT + PLOT_D + FACT_D / 2)
+	local factBack = side * (PLOT_FRONT + PLOT_D + FACT_D)
+	part({ Name = "FactoryFloor", Parent = model, Size = Vector3.new(PLOT_W, 1, FACT_D), CFrame = CFrame.new(cx, 0, factZ), Color = Color3.fromRGB(70, 74, 86), Material = Enum.Material.Concrete })
+	for _, x in { -24, -8, 8, 24 } do
+		part({ Name = "FloorLine", Parent = model, Size = Vector3.new(0.6, 0.2, FACT_D - 4), CFrame = CFrame.new(cx + x, 0.55, factZ), Color = Color3.fromRGB(255, 200, 40), Material = Enum.Material.Neon, CanCollide = false })
+	end
+	part({ Name = "FactoryWall", Parent = model, Size = Vector3.new(PLOT_W, WALL_H + 3, 2), CFrame = CFrame.new(cx, (WALL_H + 3) / 2, factBack), Color = DARK, Material = Enum.Material.Metal })
+	for _, dir in { -1, 1 } do
+		part({ Name = "FactoryWall", Parent = model, Size = Vector3.new(2, WALL_H + 3, FACT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, (WALL_H + 3) / 2, factZ), Color = DARK, Material = Enum.Material.Metal })
+		part({ Name = "Trim", Parent = model, Size = Vector3.new(2.4, 0.6, FACT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, WALL_H + 3.3, factZ), Color = accent, Material = Enum.Material.Neon })
+	end
+	part({ Name = "Trim", Parent = model, Size = Vector3.new(PLOT_W + 2, 0.6, 2.4), CFrame = CFrame.new(cx, WALL_H + 3.3, factBack), Color = accent, Material = Enum.Material.Neon })
 	for _, dir in { -1, 1 } do
 		part({ Name = "WallSide", Parent = model, Size = Vector3.new(2, WALL_H, PLOT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, WALL_H / 2, centerZ), Color = wall, Material = Enum.Material.Metal })
 		part({ Name = "Trim", Parent = model, Size = Vector3.new(2.4, 0.6, PLOT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, WALL_H + 0.3, centerZ), Color = accent, Material = Enum.Material.Neon })
@@ -419,8 +447,10 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 		LaunchPad = launchPad,
 		RocketCFrame = rocketCFrame,
 		SpawnCFrame = CFrame.lookAt(world(-10, 4, 10), world(-20, 4, 18)),
-		Min = Vector2.new(cx - PLOT_W / 2, math.min(frontZ, backZ)),
-		Max = Vector2.new(cx + PLOT_W / 2, math.max(frontZ, backZ)),
+		World = world,
+		FactoryLabel = factoryLabel,
+		Min = Vector2.new(cx - PLOT_W / 2, math.min(frontZ, side * (PLOT_FRONT + PLOT_D + FACT_D))),
+		Max = Vector2.new(cx + PLOT_W / 2, math.max(frontZ, side * (PLOT_FRONT + PLOT_D + FACT_D))),
 		EntranceOutside = Vector3.new(cx, 4, side * (PLOT_FRONT - 6)),
 	}
 end
@@ -535,7 +565,7 @@ function MapBuilder.Build(): MapInfo
 	for _ = 1, 50 do
 		local x = rng:NextNumber(-420, 320)
 		local zSide = if rng:NextNumber() < 0.5 then -1 else 1
-		local spot = Vector3.new(x, 0, zSide * rng:NextNumber(125, 240))
+		local spot = Vector3.new(x, 0, zSide * rng:NextNumber(if x > -190 and x < 190 then 186 else 125, 245)) -- hinter den Fabriken frei lassen
 		local scale = rng:NextNumber(0.8, 1.5)
 		if rng:NextNumber() < 0.35 then
 			pine(spot, scale)

@@ -53,6 +53,8 @@ export type RollContext = {
 	SeasonMutationChance: number?,
 	TomBoost: number?,
 	ForcedRarity: string?, -- erster Fang: garantiert Rare
+	Factory: boolean?, -- Wurf aus der Alien-Fabrik (Fabrik-Aliens möglich)
+	MutationMult: number?, -- Mutations-Scanner / Galaxy Core
 }
 
 -- Ein Alien, das beim Flug in der Luft schwebt (vom Server vorab gewürfelt)
@@ -161,10 +163,10 @@ end
 ------------------------------------------------------------------------
 -- Würfeln
 ------------------------------------------------------------------------
-local function aliensOf(rarity: string, zoneId: string?): { Config.AlienDef }
+local function aliensOf(rarity: string, zoneId: string?, factory: boolean?): { Config.AlienDef }
 	local list = {}
 	for _, a in Config.Aliens do
-		if a.Rarity == rarity and (zoneId == nil or a.Zone == zoneId) then
+		if a.Rarity == rarity and (zoneId == nil or a.Zone == zoneId) and (factory or not a.Factory) then
 			table.insert(list, a)
 		end
 	end
@@ -172,10 +174,10 @@ local function aliensOf(rarity: string, zoneId: string?): { Config.AlienDef }
 end
 
 -- Gewichtete Seltenheits-Tabelle für eine Zone. Nur Seltenheiten, die es dort gibt.
-function AlienLogic.RarityWeights(zoneId: string, luck: number, tomBoost: number?): { { Rarity: string, Weight: number } }
+function AlienLogic.RarityWeights(zoneId: string, luck: number, tomBoost: number?, factory: boolean?): { { Rarity: string, Weight: number } }
 	local available: { [string]: boolean } = {}
 	for _, a in Config.Aliens do
-		if a.Zone == zoneId then
+		if a.Zone == zoneId and (factory or not a.Factory) then
 			available[a.Rarity] = true
 		end
 	end
@@ -253,7 +255,7 @@ function AlienLogic.RollMutation(ctx: RollContext, rng: Rng): string
 	-- Von selten zu häufig, damit seltene Mutationen nicht von häufigen verdeckt werden
 	for i = #Config.Mutations, 1, -1 do
 		local m = Config.Mutations[i]
-		if m.Chance > 0 and (m.Zone == nil or m.Zone == ctx.Zone) and rng() < m.Chance then
+		if m.Chance > 0 and (m.Zone == nil or m.Zone == ctx.Zone) and rng() < m.Chance * (ctx.MutationMult or 1) then
 			return m.Id
 		end
 	end
@@ -262,8 +264,8 @@ end
 
 -- Würfelt ein Alien. Gibt Id, Größen-Index und Mutation zurück.
 function AlienLogic.Roll(ctx: RollContext, rng: Rng): (string, number, string)
-	local rarity = ctx.ForcedRarity or pickWeighted(AlienLogic.RarityWeights(ctx.Zone, ctx.Luck, ctx.TomBoost), rng)
-	local pool = aliensOf(rarity, ctx.Zone)
+	local rarity = ctx.ForcedRarity or pickWeighted(AlienLogic.RarityWeights(ctx.Zone, ctx.Luck, ctx.TomBoost, ctx.Factory), rng)
+	local pool = aliensOf(rarity, ctx.Zone, ctx.Factory)
 	if #pool == 0 then
 		pool = aliensOf(rarity, nil)
 	end
@@ -285,7 +287,7 @@ function AlienLogic.RollCapsule(rng: Rng): (string, number)
 	local rarity = pickWeighted(entries, rng)
 	local pool = {}
 	for _, a in Config.Aliens do
-		if a.Rarity == rarity and Config.ZoneById[a.Zone].Enabled then
+		if a.Rarity == rarity and Config.ZoneById[a.Zone].Enabled and not a.Factory then
 			table.insert(pool, a)
 		end
 	end
@@ -423,6 +425,78 @@ function AlienLogic.RebirthCost(rebirths: number): number
 end
 
 ------------------------------------------------------------------------
+-- Alien-Fabrik. factory = { [machineId]: Stufe } (0/nil = nicht gebaut)
+------------------------------------------------------------------------
+function AlienLogic.MachineLevel(factory: { [string]: number }, id: string): number
+	return factory[id] or 0
+end
+
+function AlienLogic.MachinesBuilt(factory: { [string]: number }): number
+	local n = 0
+	for _, m in Config.Factory.Machines do
+		if (factory[m.Id] or 0) > 0 then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Nächste Maschine, die gebaut werden kann (feste Reihenfolge), oder nil
+function AlienLogic.NextMachine(factory: { [string]: number }): Config.Machine?
+	for _, m in Config.Factory.Machines do
+		if (factory[m.Id] or 0) <= 0 then
+			return m
+		end
+	end
+	return nil
+end
+
+-- Preis für die nächste Stufe (Stufe 0 -> 1 = Bauen)
+function AlienLogic.MachineCost(id: string, level: number): number
+	local m = Config.MachineById[id]
+	if level <= 0 then
+		return m.Cost
+	end
+	local f = Config.Factory
+	return math.floor(m.Cost * f.UpgradeFactor * f.UpgradeGrowth ^ (level - 1))
+end
+
+-- Sekunden pro Alien für einen Turm
+function AlienLogic.TowerInterval(factory: { [string]: number }, id: string): number
+	local m = Config.MachineById[id]
+	local f = Config.Factory
+	local level = factory[id] or 0
+	local speed = (1 + f.TurboPerLevel * (factory.turbo or 0)) * (if (factory.belt or 0) > 0 then f.BeltSpeed else 1)
+	return (m.Interval or 10) * (1 - f.TowerSpeedPerLevel) ^ math.max(level - 1, 0) / speed
+end
+
+function AlienLogic.FactoryLuck(factory: { [string]: number }): number
+	local f = Config.Factory
+	return f.Luck * (1 + f.LabPerLevel * (factory.lab or 0)) * (1 + f.CoreLuckPerLevel * (factory.core or 0))
+end
+
+function AlienLogic.FactoryMutationMult(factory: { [string]: number }): number
+	local f = Config.Factory
+	return (1 + f.ScannerPerLevel * (factory.scanner or 0)) * (1 + f.CoreMutationPerLevel * (factory.core or 0))
+end
+
+function AlienLogic.FactorySellMult(factory: { [string]: number }): number
+	local f = Config.Factory
+	return f.SellMult * (1 + f.PackerPerLevel * (factory.packer or 0))
+end
+
+-- Ab welcher Seltenheit (Rang) ein Fabrik-Alien behalten statt verkauft wird
+function AlienLogic.FactoryKeepRank(factory: { [string]: number }): number
+	local sorter = factory.sorter or 0
+	if sorter >= 2 then
+		return 2
+	elseif sorter >= 1 then
+		return 3
+	end
+	return Config.Factory.KeepRank
+end
+
+------------------------------------------------------------------------
 -- Auszeichnungen. data = Profil (Server) oder Spielstand (Client)
 ------------------------------------------------------------------------
 function AlienLogic.AwardProgress(data: any, award: Config.Award): number
@@ -438,6 +512,8 @@ function AlienLogic.AwardProgress(data: any, award: Config.Award): number
 		return data.BestAltitude
 	elseif award.Stat == "Built" then
 		return data.PensBuilt
+	elseif award.Stat == "Factory" then
+		return AlienLogic.MachinesBuilt(data.Factory or {})
 	end
 	local n = 0
 	if award.Stat == "Species" then
@@ -910,7 +986,7 @@ local Config = {}
 Config.GameName = "Launch a Rocket, Catch Aliens"
 Config.ShortName = "Rocket Catch"
 Config.DataStoreName = "RocketCatch_v1"
-Config.Version = "0.1.0"
+Config.Version = "0.2.0"
 
 ------------------------------------------------------------------------
 -- Wirtschaft
@@ -968,7 +1044,7 @@ Config.Flight = {
 	BaseFuel = 30, -- Sekunden Flug ohne Upgrades
 	MaxFuel = 120,
 	BeamRange = 7, -- Fangradius ohne Upgrades
-	AlienSpacing = 26, -- alle so viele Studs ein Alien
+	AlienSpacing = 17, -- alle so viele Studs eine Reihe Aliens
 	AliensPerRow = 2,
 	ObstacleSpacing = 40,
 	RingSpacing = 70,
@@ -976,7 +1052,7 @@ Config.Flight = {
 	RingBoost = 1.6, -- Tempo-Faktor eines Boost-Rings
 	RingSeconds = 2,
 	RingFuel = 1,
-	MaxCatchesPerFlight = 25,
+	MaxCatchesPerFlight = 40,
 	MinigameFromRank = 4, -- ab Epic braucht es das Timing-Minispiel
 	LaunchCooldown = 3,
 	CatchCash = 0.1, -- sofortiges Geld beim Fang: 10 % des Werts (Meteor Shower verdoppelt)
@@ -1019,7 +1095,7 @@ export type Zone = {
 Config.Zones = {
 	{ Id = "Clouds", Name = "Cloud Kingdom", Icon = "☁️", From = 0, To = 1200, Luck = 1, Enabled = true, Sky = Color3.fromRGB(140, 200, 255), Fog = Color3.fromRGB(220, 240, 255), Obstacle = "Bird" },
 	{ Id = "Stratosphere", Name = "Stormy Stratosphere", Icon = "⚡", From = 1200, To = 2600, Luck = 1.6, Enabled = true, Sky = Color3.fromRGB(70, 90, 170), Fog = Color3.fromRGB(120, 130, 200), Obstacle = "Lightning" },
-	{ Id = "Orbit", Name = "Junkyard Orbit", Icon = "🛰️", From = 2600, To = 4200, Luck = 2.4, Enabled = false, Sky = Color3.fromRGB(20, 20, 60), Fog = Color3.fromRGB(40, 40, 90), Obstacle = "Junk" },
+	{ Id = "Orbit", Name = "Junkyard Orbit", Icon = "🛰️", From = 2600, To = 4200, Luck = 2.4, Enabled = true, Sky = Color3.fromRGB(20, 20, 60), Fog = Color3.fromRGB(40, 40, 90), Obstacle = "Junk" },
 	{ Id = "Moon", Name = "Bunny Moon", Icon = "🌙", From = 4200, To = 6000, Luck = 3.5, Enabled = false, Sky = Color3.fromRGB(10, 10, 30), Fog = Color3.fromRGB(60, 60, 80), Obstacle = "Meteor" },
 	{ Id = "Mars", Name = "Dusty Mars", Icon = "🔴", From = 6000, To = 8000, Luck = 5, Enabled = false, Sky = Color3.fromRGB(80, 30, 20), Fog = Color3.fromRGB(150, 70, 40), Obstacle = "Dust" },
 	{ Id = "BlackHole", Name = "Black Hole", Icon = "🕳️", From = 8000, To = 10000, Luck = 7, Enabled = false, Sky = Color3.fromRGB(5, 0, 15), Fog = Color3.fromRGB(40, 0, 60), Obstacle = "Void" },
@@ -1054,6 +1130,7 @@ export type AlienDef = {
 	Shape: string,
 	Zone: string,
 	Fact: string, -- lustiger Steckbrief-Satz (für Atlas und TikTok)
+	Factory: boolean?, -- nur aus der Alien-Fabrik, nie im Flug
 }
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -1074,6 +1151,19 @@ Config.Aliens = {
 	{ Id = "rainbow_noodle", Name = "Rainbow Noodle", Rarity = "Epic", Value = 3500, Color = rgb(255, 90, 160), Accent = rgb(90, 220, 255), Size = 1.3, Shape = "Worm", Zone = "Clouds", Fact = "Tastes like strawberry. Please don't." },
 	{ Id = "cumulus_king", Name = "Cumulus King", Rarity = "Legendary", Value = 25000, Color = rgb(250, 250, 255), Accent = rgb(255, 210, 70), Size = 1.8, Shape = "Cloud", Zone = "Clouds", Fact = "Rules the sky. Afraid of hair dryers." },
 	{ Id = "toilet_ufo", Name = "Toilet UFO", Rarity = "Mythic", Value = 180000, Color = rgb(240, 245, 250), Accent = rgb(120, 230, 255), Size = 1.6, Shape = "Ufo", Zone = "Clouds", Fact = "Flushed itself into orbit. Twice." },
+	-- v0.2: 8 weitere
+	{ Id = "dewdrop", Name = "Dewdrop", Rarity = "Common", Value = 25, Color = rgb(170, 240, 255), Accent = rgb(60, 170, 230), Size = 0.8, Shape = "Blob", Zone = "Clouds", Fact = "Wakes up every morning on a leaf." },
+	{ Id = "cloud_puffin", Name = "Cloud Puffin", Rarity = "Common", Value = 28, Color = rgb(250, 250, 255), Accent = rgb(255, 150, 60), Size = 0.9, Shape = "Bird", Zone = "Clouds", Fact = "Fishes for raindrops." },
+	{ Id = "mist_bunny", Name = "Mist Bunny", Rarity = "Uncommon", Value = 130, Color = rgb(225, 230, 245), Accent = rgb(160, 170, 210), Size = 1, Shape = "Bunny", Zone = "Clouds", Fact = "Disappears when you blink." },
+	{ Id = "lemon_jelly", Name = "Lemon Jelly", Rarity = "Uncommon", Value = 150, Color = rgb(255, 245, 120), Accent = rgb(255, 200, 40), Size = 1, Shape = "Jelly", Zone = "Clouds", Fact = "Sour on the outside, sweet on the inside." },
+	{ Id = "breeze_crab", Name = "Breeze Crab", Rarity = "Rare", Value = 800, Color = rgb(255, 180, 200), Accent = rgb(255, 255, 255), Size = 1.1, Shape = "Crab", Zone = "Clouds", Fact = "Walks sideways on the wind." },
+	{ Id = "pillow_ray", Name = "Pillow Ray", Rarity = "Rare", Value = 950, Color = rgb(240, 225, 255), Accent = rgb(190, 150, 255), Size = 1.3, Shape = "Ray", Zone = "Clouds", Fact = "The comfiest alien. Pilots nap on it." },
+	{ Id = "cotton_dragon", Name = "Cotton Dragon", Rarity = "Epic", Value = 5000, Color = rgb(255, 210, 235), Accent = rgb(150, 220, 255), Size = 1.5, Shape = "Dragon", Zone = "Clouds", Fact = "Breathes cotton candy instead of fire." },
+	{ Id = "halo_whale", Name = "Halo Whale", Rarity = "Legendary", Value = 40000, Color = rgb(255, 250, 230), Accent = rgb(255, 220, 90), Size = 1.9, Shape = "Whale", Zone = "Clouds", Fact = "Sings so beautifully that clouds cry." },
+	-- Fabrik-Aliens (nur aus der Alien-Fabrik)
+	{ Id = "gear_puff", Name = "Gear Puff", Rarity = "Common", Value = 32, Color = rgb(200, 205, 215), Accent = rgb(255, 170, 60), Size = 0.9, Shape = "Cloud", Zone = "Clouds", Fact = "🏭 Factory only. Made of 300 tiny gears.", Factory = true },
+	{ Id = "rivet_jelly", Name = "Rivet Jelly", Rarity = "Uncommon", Value = 170, Color = rgb(180, 190, 205), Accent = rgb(90, 220, 255), Size = 1, Shape = "Jelly", Zone = "Clouds", Fact = "🏭 Factory only. Squeaks when it wobbles.", Factory = true },
+	{ Id = "copper_kite", Name = "Copper Kite", Rarity = "Rare", Value = 1050, Color = rgb(210, 120, 70), Accent = rgb(255, 220, 140), Size = 1.2, Shape = "Ray", Zone = "Clouds", Fact = "🏭 Factory only. Shiny, proud, slightly rusty.", Factory = true },
 
 	---------------- Zone 2: Stormy Stratosphere (12) ----------------
 	{ Id = "zap_jelly", Name = "Zap Jelly", Rarity = "Common", Value = 60, Color = rgb(255, 245, 120), Accent = rgb(120, 110, 255), Size = 1, Shape = "Jelly", Zone = "Stratosphere", Fact = "Gives free hairstyles. Shocking ones." },
@@ -1087,7 +1177,46 @@ Config.Aliens = {
 	{ Id = "aurora_ray", Name = "Aurora Ray", Rarity = "Epic", Value = 12000, Color = rgb(80, 255, 170), Accent = rgb(180, 90, 255), Size = 1.5, Shape = "Ray", Zone = "Stratosphere", Fact = "Paints the northern lights at night." },
 	{ Id = "tempest_titan", Name = "Tempest Titan", Rarity = "Legendary", Value = 70000, Color = rgb(60, 60, 110), Accent = rgb(255, 230, 60), Size = 1.9, Shape = "Robot", Zone = "Stratosphere", Fact = "Thunderstorms are just its hiccups." },
 	{ Id = "disco_dragon", Name = "Disco Dragon", Rarity = "Mythic", Value = 450000, Color = rgb(255, 80, 200), Accent = rgb(80, 255, 255), Size = 1.8, Shape = "Dragon", Zone = "Stratosphere", Fact = "Only flies to 80s music." },
+	-- v0.2: 8 weitere
+	{ Id = "spark_puff", Name = "Spark Puff", Rarity = "Common", Value = 85, Color = rgb(255, 250, 200), Accent = rgb(255, 200, 40), Size = 0.9, Shape = "Cloud", Zone = "Stratosphere", Fact = "Crackles when it laughs." },
+	{ Id = "hailbat", Name = "Hailbat", Rarity = "Common", Value = 95, Color = rgb(200, 230, 255), Accent = rgb(90, 120, 200), Size = 0.9, Shape = "Bird", Zone = "Stratosphere", Fact = "Throws hailstones at airplanes. Rude." },
+	{ Id = "fizz_blob", Name = "Fizz Blob", Rarity = "Common", Value = 110, Color = rgb(150, 255, 230), Accent = rgb(40, 180, 160), Size = 0.85, Shape = "Blob", Zone = "Stratosphere", Fact = "Tastes like lightning soda." },
+	{ Id = "neon_jelly", Name = "Neon Jelly", Rarity = "Uncommon", Value = 320, Color = rgb(255, 90, 220), Accent = rgb(90, 255, 255), Size = 1, Shape = "Jelly", Zone = "Stratosphere", Fact = "Brightest party guest in the sky." },
+	{ Id = "gale_ray", Name = "Gale Ray", Rarity = "Uncommon", Value = 380, Color = rgb(110, 140, 220), Accent = rgb(220, 240, 255), Size = 1.2, Shape = "Ray", Zone = "Stratosphere", Fact = "Turns every breeze into a hurricane." },
+	{ Id = "ion_whale", Name = "Ion Whale", Rarity = "Rare", Value = 2200, Color = rgb(60, 80, 160), Accent = rgb(120, 255, 255), Size = 1.6, Shape = "Whale", Zone = "Stratosphere", Fact = "Its songs mess up your Wi-Fi." },
+	{ Id = "rumble_star", Name = "Rumble Star", Rarity = "Epic", Value = 15000, Color = rgb(255, 230, 80), Accent = rgb(120, 90, 255), Size = 1.3, Shape = "Star", Zone = "Stratosphere", Fact = "Every step sounds like thunder." },
+	{ Id = "voltage_ufo", Name = "Voltage UFO", Rarity = "Legendary", Value = 95000, Color = rgb(90, 90, 140), Accent = rgb(255, 255, 90), Size = 1.7, Shape = "Ufo", Zone = "Stratosphere", Fact = "Charges itself by flying into storms." },
+	-- Fabrik-Aliens
+	{ Id = "spark_plug", Name = "Spark Plug", Rarity = "Common", Value = 120, Color = rgb(150, 155, 170), Accent = rgb(255, 230, 60), Size = 0.85, Shape = "Blob", Zone = "Stratosphere", Fact = "🏭 Factory only. Gets excited at 12 volts.", Factory = true },
+	{ Id = "tesla_crab", Name = "Tesla Crab", Rarity = "Uncommon", Value = 420, Color = rgb(70, 90, 130), Accent = rgb(120, 230, 255), Size = 1.1, Shape = "Crab", Zone = "Stratosphere", Fact = "🏭 Factory only. Snaps sparks instead of claws.", Factory = true },
+	{ Id = "mecha_hawk", Name = "Mecha Hawk", Rarity = "Epic", Value = 16000, Color = rgb(170, 175, 190), Accent = rgb(255, 80, 80), Size = 1.3, Shape = "Bird", Zone = "Stratosphere", Fact = "🏭 Factory only. Has a jetpack. Doesn't need it.", Factory = true },
 	{ Id = "nebula_nugget", Name = "Nebula Nugget", Rarity = "Cosmic", Value = 6000000, Color = rgb(40, 20, 90), Accent = rgb(20, 255, 230), Size = 1.4, Shape = "Star", Zone = "Stratosphere", Fact = "Contains a whole tiny galaxy. Handle with care." },
+
+	---------------- Zone 3: Junkyard Orbit (20) ----------------
+	{ Id = "scrap_bunny", Name = "Scrap Bunny", Rarity = "Common", Value = 250, Color = rgb(160, 150, 140), Accent = rgb(255, 140, 60), Size = 1, Shape = "Bunny", Zone = "Orbit", Fact = "Built its ears from old antennas." },
+	{ Id = "bolt_blob", Name = "Bolt Blob", Rarity = "Common", Value = 280, Color = rgb(140, 150, 165), Accent = rgb(90, 200, 255), Size = 0.9, Shape = "Blob", Zone = "Orbit", Fact = "Eats screws for breakfast." },
+	{ Id = "sat_jelly", Name = "Satellite Jelly", Rarity = "Common", Value = 320, Color = rgb(220, 225, 235), Accent = rgb(60, 120, 255), Size = 1, Shape = "Jelly", Zone = "Orbit", Fact = "Picks up 400 TV channels. Watches none." },
+	{ Id = "tin_tweety", Name = "Tin Tweety", Rarity = "Common", Value = 360, Color = rgb(190, 195, 200), Accent = rgb(255, 210, 60), Size = 0.9, Shape = "Bird", Zone = "Orbit", Fact = "Its chirp sounds like a dial-up modem." },
+	{ Id = "junk_puff", Name = "Junk Puff", Rarity = "Common", Value = 400, Color = rgb(120, 115, 110), Accent = rgb(200, 90, 60), Size = 1, Shape = "Cloud", Zone = "Orbit", Fact = "A cloud of space dust that learned to smile." },
+	{ Id = "rust_crab", Name = "Rust Crab", Rarity = "Uncommon", Value = 1200, Color = rgb(170, 90, 50), Accent = rgb(255, 200, 120), Size = 1.1, Shape = "Crab", Zone = "Orbit", Fact = "Collects bottle caps from 1987." },
+	{ Id = "dish_ray", Name = "Dish Ray", Rarity = "Uncommon", Value = 1400, Color = rgb(230, 230, 240), Accent = rgb(90, 90, 110), Size = 1.3, Shape = "Ray", Zone = "Orbit", Fact = "Listens to aliens on other planets gossip." },
+	{ Id = "orbit_squid", Name = "Orbit Squid", Rarity = "Uncommon", Value = 1600, Color = rgb(60, 70, 120), Accent = rgb(255, 120, 200), Size = 1.2, Shape = "Squid", Zone = "Orbit", Fact = "Has circled Earth 9,000 times. Still lost." },
+	{ Id = "comet_worm", Name = "Comet Worm", Rarity = "Uncommon", Value = 1900, Color = rgb(120, 220, 255), Accent = rgb(255, 255, 255), Size = 1.3, Shape = "Worm", Zone = "Orbit", Fact = "Its tail is just 2 km of glitter." },
+	{ Id = "space_whale", Name = "Space Whale", Rarity = "Rare", Value = 7000, Color = rgb(40, 50, 100), Accent = rgb(150, 200, 255), Size = 1.8, Shape = "Whale", Zone = "Orbit", Fact = "Swallowed a satellite. Now gets free Wi-Fi." },
+	{ Id = "gyro_bot", Name = "Gyro Bot", Rarity = "Rare", Value = 8500, Color = rgb(200, 205, 215), Accent = rgb(80, 255, 150), Size = 1.2, Shape = "Robot", Zone = "Orbit", Fact = "Spins to stay awake." },
+	{ Id = "astro_star", Name = "Astro Star", Rarity = "Rare", Value = 10000, Color = rgb(255, 245, 200), Accent = rgb(255, 120, 60), Size = 1.2, Shape = "Star", Zone = "Orbit", Fact = "Wants to be an astronaut when it grows up." },
+	{ Id = "lost_probe", Name = "Lost Probe", Rarity = "Rare", Value = 12000, Color = rgb(220, 200, 120), Accent = rgb(90, 90, 100), Size = 1.3, Shape = "Ufo", Zone = "Orbit", Fact = "Sent from Earth in 1977. Never called home." },
+	{ Id = "mecha_dragon", Name = "Mecha Dragon", Rarity = "Epic", Value = 55000, Color = rgb(110, 115, 130), Accent = rgb(255, 80, 40), Size = 1.7, Shape = "Dragon", Zone = "Orbit", Fact = "Breathes rocket exhaust." },
+	{ Id = "asteroid_crab", Name = "Asteroid Crab", Rarity = "Epic", Value = 65000, Color = rgb(100, 90, 85), Accent = rgb(255, 180, 60), Size = 1.4, Shape = "Crab", Zone = "Orbit", Fact = "Lives inside a hollow asteroid. Pays no rent." },
+	{ Id = "nebula_jelly", Name = "Nebula Jelly", Rarity = "Epic", Value = 80000, Color = rgb(150, 60, 220), Accent = rgb(255, 150, 230), Size = 1.4, Shape = "Jelly", Zone = "Orbit", Fact = "Made of 99% stardust, 1% jelly." },
+	{ Id = "station_whale", Name = "Station Whale", Rarity = "Legendary", Value = 400000, Color = rgb(210, 215, 225), Accent = rgb(255, 90, 90), Size = 2.1, Shape = "Whale", Zone = "Orbit", Fact = "Has a tiny space station on its back." },
+	{ Id = "rocket_bunny", Name = "Rocket Bunny", Rarity = "Legendary", Value = 500000, Color = rgb(255, 255, 255), Accent = rgb(255, 60, 60), Size = 1.4, Shape = "Bunny", Zone = "Orbit", Fact = "Hops so high it never comes down." },
+	{ Id = "satellite_king", Name = "Satellite King", Rarity = "Mythic", Value = 2500000, Color = rgb(255, 215, 80), Accent = rgb(80, 160, 255), Size = 2, Shape = "Robot", Zone = "Orbit", Fact = "Rules every satellite. Controls your TV remote." },
+	{ Id = "quasar_squid", Name = "Quasar Squid", Rarity = "Cosmic", Value = 25000000, Color = rgb(20, 10, 60), Accent = rgb(255, 255, 255), Size = 1.7, Shape = "Squid", Zone = "Orbit", Fact = "Shines brighter than 1,000 suns. Wear sunglasses." },
+	-- Fabrik-Aliens
+	{ Id = "drone_bunny", Name = "Drone Bunny", Rarity = "Common", Value = 450, Color = rgb(60, 65, 80), Accent = rgb(80, 255, 140), Size = 1, Shape = "Bunny", Zone = "Orbit", Fact = "🏭 Factory only. Delivers packages nobody ordered.", Factory = true },
+	{ Id = "servo_squid", Name = "Servo Squid", Rarity = "Rare", Value = 13000, Color = rgb(180, 185, 200), Accent = rgb(255, 120, 40), Size = 1.2, Shape = "Squid", Zone = "Orbit", Fact = "🏭 Factory only. Eight arms, eight screwdrivers.", Factory = true },
+	{ Id = "factory_titan", Name = "Factory Titan", Rarity = "Legendary", Value = 600000, Color = rgb(90, 95, 110), Accent = rgb(255, 200, 40), Size = 2.1, Shape = "Robot", Zone = "Orbit", Fact = "🏭 Factory only. Built the factory that built it.", Factory = true },
 
 	---------------- Endziel (Zone kommt mit Update) ----------------
 	{ Id = "tom", Name = "TOM", Rarity = "TOM", Value = 250000000, Color = rgb(227, 11, 92), Accent = rgb(120, 235, 80), Size = 2.2, Shape = "Berry", Zone = "BlackHole", Fact = "The rarest thing in the universe. Floats in a space suit. Nobody knows how he got here." },
@@ -1239,6 +1368,54 @@ Config.CapsuleOdds = {
 }
 
 ------------------------------------------------------------------------
+-- Alien-Fabrik hinter der Station (passiv, Tycoon). Maschinen werden der Reihe
+-- nach freigeschaltet (Bauplatte im Boden), danach mit Upgrade-Platten verbessert.
+-- Upgrade-Preis Stufe n -> n+1 = Cost * UpgradeFactor * UpgradeGrowth ^ (n - 1)
+-- Pos = lokale Position in der Fabrik (lx, lz); Fabrik reicht von lz 76 bis 136.
+------------------------------------------------------------------------
+export type Machine = {
+	Id: string,
+	Name: string,
+	Icon: string,
+	Text: string,
+	Kind: string, -- Tower, Belt, Scanner, Sorter, Turbo, Lab, Packer, Core
+	Cost: number,
+	Max: number,
+	Zone: string?, -- nur Türme
+	Interval: number?, -- Sekunden pro Alien (Türme, Stufe 1)
+	Pos: { X: number, Z: number },
+	Color: Color3,
+}
+
+Config.Factory = {
+	SellMult = 1, -- verkaufter Fabrik-Fang bringt Wert x SellMult (x Geld-Multiplikator)
+	Luck = 0.8, -- Fabrik-Glück im Vergleich zum Flug
+	KeepRank = 4, -- ohne Sortierer bleiben Epic+ immer erhalten (nie verkauft)
+	UpgradeFactor = 0.5,
+	UpgradeGrowth = 1.65,
+	TowerSpeedPerLevel = 0.1, -- -10 % Zeit pro Turm-Stufe
+	BeltSpeed = 1.4,
+	TurboPerLevel = 0.15,
+	ScannerPerLevel = 0.5, -- Mutations-Chance x (1 + 0.5 * Stufe)
+	LabPerLevel = 0.1,
+	PackerPerLevel = 0.2,
+	CoreLuckPerLevel = 0.2,
+	CoreMutationPerLevel = 0.5,
+	Machines = {
+		{ Id = "cloud_tower", Name = "Cloud Beam Tower", Icon = "☁️", Text = "Beams a Cloud alien down every few seconds", Kind = "Tower", Zone = "Clouds", Interval = 8, Cost = 100000, Max = 10, Pos = { X = -22, Z = 108 }, Color = rgb(120, 200, 255) },
+		{ Id = "belt", Name = "Conveyor Belt", Icon = "➡️", Text = "+40% speed for all towers", Kind = "Belt", Cost = 300000, Max = 1, Pos = { X = 0, Z = 94 }, Color = rgb(255, 200, 60) },
+		{ Id = "scanner", Name = "Mutation Scanner", Icon = "🧬", Text = "+50% mutation chance per level", Kind = "Scanner", Cost = 1000000, Max = 8, Pos = { X = 4, Z = 94 }, Color = rgb(90, 255, 220) },
+		{ Id = "sorter", Name = "Smart Sorter", Icon = "🗂️", Text = "Keeps Rare+ aliens (Lv 2: Uncommon+) instead of selling", Kind = "Sorter", Cost = 3000000, Max = 2, Pos = { X = 17, Z = 94 }, Color = rgb(120, 255, 120) },
+		{ Id = "storm_tower", Name = "Storm Tower", Icon = "⚡", Text = "Beams Stratosphere aliens", Kind = "Tower", Zone = "Stratosphere", Interval = 11, Cost = 10000000, Max = 10, Pos = { X = -8, Z = 108 }, Color = rgb(150, 120, 255) },
+		{ Id = "turbo", Name = "Turbo Generator", Icon = "🔋", Text = "+15% speed for all towers per level", Kind = "Turbo", Cost = 30000000, Max = 10, Pos = { X = 22, Z = 126 }, Color = rgb(255, 150, 40) },
+		{ Id = "lab", Name = "Luck Lab", Icon = "🍀", Text = "+10% factory luck per level", Kind = "Lab", Cost = 100000000, Max = 10, Pos = { X = -22, Z = 126 }, Color = rgb(120, 255, 150) },
+		{ Id = "orbit_tower", Name = "Orbit Tower", Icon = "🛰️", Text = "Beams Junkyard Orbit aliens", Kind = "Tower", Zone = "Orbit", Interval = 15, Cost = 300000000, Max = 10, Pos = { X = 6, Z = 108 }, Color = rgb(255, 120, 200) },
+		{ Id = "packer", Name = "Packing Robot", Icon = "🤖", Text = "+20% sell value per level", Kind = "Packer", Cost = 1000000000, Max = 10, Pos = { X = 24, Z = 108 }, Color = rgb(200, 205, 220) },
+		{ Id = "core", Name = "Galaxy Core", Icon = "🌌", Text = "+20% luck and +50% mutations per level", Kind = "Core", Cost = 5000000000, Max = 5, Pos = { X = 0, Z = 126 }, Color = rgb(170, 80, 255) },
+	} :: { Machine },
+}
+
+------------------------------------------------------------------------
 -- Auszeichnungen. Stat siehe AlienLogic.AwardProgress.
 ------------------------------------------------------------------------
 export type Award = { Id: string, Icon: string, Name: string, Text: string, Stat: string, Rarity: string?, Goal: number, Reward: Reward }
@@ -1252,6 +1429,11 @@ Config.Awards = {
 	{ Id = "atlas20", Icon = "📖", Name = "Xenologist", Text = "Discover 20 species", Stat = "Species", Goal = 20, Reward = { Rocket = "collector" } },
 	{ Id = "zoneClouds", Icon = "☁️", Name = "Cloud Collector", Text = "Complete the Cloud Kingdom page", Stat = "Zone", Rarity = "Clouds", Goal = 12, Reward = { Cash = 20000, MysteryCapsule = 1 } },
 	{ Id = "zoneStratosphere", Icon = "⚡", Name = "Storm Chaser", Text = "Complete the Stratosphere page", Stat = "Zone", Rarity = "Stratosphere", Goal = 12, Reward = { Cash = 250000, MysteryCapsule = 3 } },
+	{ Id = "zoneOrbit", Icon = "🛰️", Name = "Junk Collector", Text = "Complete the Junkyard Orbit page", Stat = "Zone", Rarity = "Orbit", Goal = 12, Reward = { Cash = 2500000, MysteryCapsule = 5 } },
+	{ Id = "alt4000", Icon = "🛰️", Name = "In Orbit", Text = "Fly 4,000 high", Stat = "Altitude", Goal = 4000, Reward = { Cash = 1000000, LuckMinutes = 30 } },
+	{ Id = "factory1", Icon = "🏭", Name = "Factory Owner", Text = "Build your first factory machine", Stat = "Factory", Goal = 1, Reward = { Cash = 25000, LuckMinutes = 15 } },
+	{ Id = "factory5", Icon = "🏭", Name = "Industrialist", Text = "Build 5 factory machines", Stat = "Factory", Goal = 5, Reward = { Cash = 2000000, MysteryCapsule = 3 } },
+	{ Id = "factory10", Icon = "🏭", Name = "Alien Tycoon", Text = "Build the whole factory", Stat = "Factory", Goal = 10, Reward = { Cash = 500000000, MysteryCapsule = 10 } },
 	{ Id = "legendary1", Icon = "⭐", Name = "Living Legend", Text = "Catch a Legendary or better", Stat = "Rarity", Rarity = "Legendary", Goal = 1, Reward = { Cash = 10000, LuckMinutes = 15 } },
 	{ Id = "mythic1", Icon = "🔥", Name = "Myth Hunter", Text = "Catch a Mythic or better", Stat = "Rarity", Rarity = "Mythic", Goal = 1, Reward = { Cash = 100000, MysteryCapsule = 2 } },
 	{ Id = "cosmic1", Icon = "🌌", Name = "Touched the Cosmos", Text = "Catch a Cosmic alien", Stat = "Rarity", Rarity = "Cosmic", Goal = 1, Reward = { Cash = 5000000, MysteryCapsule = 10 } },
@@ -1383,6 +1565,24 @@ end
 Config.AwardById = {} :: { [string]: Award }
 for _, a in Config.Awards do
 	Config.AwardById[a.Id] = a
+end
+
+Config.MachineById = {} :: { [string]: Machine }
+for _, m in Config.Factory.Machines do
+	Config.MachineById[m.Id] = m
+end
+
+-- Zonen-Auszeichnung = ganze Atlas-Seite (inkl. Fabrik-Aliens)
+for _, a in Config.Awards do
+	if a.Stat == "Zone" and a.Rarity then
+		local n = 0
+		for _, def in Config.Aliens do
+			if def.Zone == a.Rarity then
+				n += 1
+			end
+		end
+		a.Goal = n
+	end
 end
 
 -- Anzahl Aliens in offenen Zonen (für "Atlas komplett")
@@ -2487,6 +2687,8 @@ export type Profile = {
 	Awards: { [string]: boolean }, -- abgeholte Auszeichnungen
 	Parts: { [string]: number }, -- Raketen-Bauteile (Werkbank)
 	PensBuilt: number, -- per Bau-Knopf gebaute Gehege
+	Factory: { [string]: number }, -- Alien-Fabrik: Maschinen-Stufen
+	FactoryMade: number, -- Aliens aus der Fabrik insgesamt
 	BestAltitude: number,
 	Flights: number,
 	StarterSeenAt: number, -- wann das Starter-Angebot zuerst gezeigt wurde
@@ -2540,6 +2742,8 @@ local function newProfile(): Profile
 		Awards = {},
 		Parts = {},
 		PensBuilt = 0,
+		Factory = {},
+		FactoryMade = 0,
 		BestAltitude = 0,
 		Flights = 0,
 		StarterSeenAt = 0,
@@ -2584,6 +2788,7 @@ local NUMBER_FIELDS = {
 	"Steals",
 	"PlaySeconds",
 	"PensBuilt",
+	"FactoryMade",
 	"BestAltitude",
 	"Flights",
 	"StarterSeenAt",
@@ -2615,7 +2820,7 @@ local function reconcile(saved: any): Profile
 			end
 		end
 	end
-	for _, field in { "AlienCount", "AlienBest", "Parts" } do
+	for _, field in { "AlienCount", "AlienBest", "Parts", "Factory" } do
 		if type(saved[field]) == "table" then
 			for k, v in saved[field] do
 				if type(k) == "string" and type(v) == "number" and v == v then
@@ -2868,6 +3073,498 @@ return EventService
       </Item>
       <Item class="ModuleScript" referent="15">
         <Properties>
+          <string name="Name">FactoryService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Alien-Fabrik hinter jeder Station (passiver Tycoon-Teil).
+-- Maschinen werden der Reihe nach über eine Bauplatte im Boden gebaut (nur die nächste
+-- ist sichtbar, als Hologramm), danach über Upgrade-Platten verbessert.
+-- Türme holen regelmäßig Aliens aus dem Himmel: gewöhnliche werden verkauft (Geld landet
+-- auf dem Abhol-Feld), seltene kommen ins Gehege bzw. in den Cargo.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local AlienLogic = require(ReplicatedStorage.Shared.AlienLogic)
+local Data = require(script.Parent.Data)
+local State = require(script.Parent.State)
+local Remotes = require(script.Parent.Remotes)
+local MapBuilder = require(script.Parent.MapBuilder)
+local BaseService = require(script.Parent.BaseService)
+
+type Machine = Config.Machine
+
+type FPlot = {
+	Info: MapBuilder.PlotInfo,
+	Folder: Folder,
+	BuildPad: Part,
+	BuildLabel: TextLabel,
+	UpPads: { [string]: { Pad: Part, Label: TextLabel } },
+	Progress: { [string]: number },
+	Owner: Player?,
+}
+
+local FactoryService = {}
+
+local fplots: { FPlot } = {}
+local debounce: { [Player]: number } = {}
+
+local GREEN = Color3.fromRGB(110, 255, 140)
+local RED = Color3.fromRGB(255, 120, 120)
+local DARK = Color3.fromRGB(55, 60, 75)
+local BELT_Z = 94
+
+------------------------------------------------------------------------
+-- Bauteile
+------------------------------------------------------------------------
+local function part(parent: Instance, props: { [string]: any }): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.Metal
+	for k, v in props do
+		(p :: any)[k] = v
+	end
+	p.Parent = parent
+	return p
+end
+
+local function label(adornee: BasePart, text: string, size: UDim2, offset: Vector3, color: Color3, maxDistance: number): TextLabel
+	local gui = Instance.new("BillboardGui")
+	gui.Size = size
+	gui.StudsOffset = offset
+	gui.MaxDistance = maxDistance
+	gui.LightInfluence = 0
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.fromScale(1, 1)
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.TextColor3 = color
+	t.TextStrokeTransparency = 0.1
+	t.Text = text
+	t.Parent = gui
+	gui.Parent = adornee
+	return t
+end
+
+local VERTICAL = CFrame.Angles(0, 0, math.rad(90)) -- Zylinder stehen sonst seitwärts
+
+-- Platz der Bau-/Upgrade-Platte einer Maschine (vor der Maschine, Richtung Tor)
+local function padPos(m: Machine): Vector2
+	if m.Pos.Z <= 100 then
+		return Vector2.new(if m.Kind == "Belt" then -14 else m.Pos.X, 84)
+	end
+	return Vector2.new(m.Pos.X, m.Pos.Z - 7)
+end
+
+-- Baut das Modell einer Maschine. ghost = Hologramm der nächsten Maschine.
+local function buildMachine(fp: FPlot, m: Machine, level: number, ghost: boolean): Model
+	local world = fp.Info.World
+	local model = Instance.new("Model")
+	model.Name = m.Id
+	local x, z = m.Pos.X, m.Pos.Z
+	local c = m.Color
+	local function at(lx: number, y: number, lz: number): CFrame
+		return CFrame.new(world(x + lx, y, z + lz))
+	end
+	local top: BasePart
+
+	if m.Kind == "Tower" then
+		part(model, { Name = "Base", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 7, 7), CFrame = at(0, 1.5, 0) * VERTICAL, Color = DARK })
+		part(model, { Name = "Ring", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 7.4, 7.4), CFrame = at(0, 2.6, 0) * VERTICAL, Color = c, Material = Enum.Material.Neon, CanCollide = false })
+		part(model, { Name = "Pillar", Size = Vector3.new(2, 18, 2), CFrame = at(0, 11, 0), Color = Color3.fromRGB(190, 195, 210) })
+		for _, dx in { -1.6, 1.6 } do
+			part(model, { Name = "Strut", Size = Vector3.new(0.6, 16, 0.6), CFrame = at(dx, 10, 0) * CFrame.Angles(0, 0, math.rad(if dx > 0 then -6 else 6)), Color = DARK })
+		end
+		top = part(model, { Name = "Dish", Shape = Enum.PartType.Ball, Size = Vector3.new(8, 1.6, 8), CFrame = at(0, 20.5, 0), Color = c })
+		part(model, { Name = "Emitter", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.6, CFrame = at(0, 21.8, 0), Color = c, Material = Enum.Material.Neon })
+		if not ghost then
+			part(model, { Name = "SkyBeam", Shape = Enum.PartType.Cylinder, Size = Vector3.new(80, 1, 1), CFrame = at(0, 62, 0) * VERTICAL, Color = c, Material = Enum.Material.Neon, Transparency = 0.55, CanCollide = false, CastShadow = false })
+		end
+		-- Hier fällt das Alien auf das Band (oder davor, solange kein Band da ist)
+		part(model, { Name = "Drop", Size = Vector3.one, CFrame = CFrame.new(world(x, 3.4, BELT_Z)), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+	elseif m.Kind == "Belt" then
+		top = part(model, { Name = "Belt", Size = Vector3.new(54, 1, 4), CFrame = CFrame.new(world(0, 2.4, BELT_Z)), Color = Color3.fromRGB(40, 42, 50), Material = Enum.Material.Rubber })
+		for _, dz in { -2.2, 2.2 } do
+			part(model, { Name = "Rail", Size = Vector3.new(54, 0.6, 0.5), CFrame = CFrame.new(world(0, 3.1, BELT_Z + dz)), Color = c, Material = Enum.Material.Neon, CanCollide = false })
+		end
+		for lx = -24, 24, 8 do
+			part(model, { Name = "Leg", Size = Vector3.new(0.8, 2, 3.6), CFrame = CFrame.new(world(lx, 1, BELT_Z)), Color = DARK })
+		end
+		part(model, { Name = "Chute", Size = Vector3.new(3, 4, 5), CFrame = CFrame.new(world(28.5, 2, BELT_Z)), Color = DARK })
+		part(model, { Name = "BeltEnd", Size = Vector3.one, CFrame = CFrame.new(world(27, 3.4, BELT_Z)), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+	elseif m.Kind == "Scanner" then
+		for _, dz in { -3.2, 3.2 } do
+			part(model, { Name = "Post", Size = Vector3.new(1, 8, 1), CFrame = at(0, 4, dz), Color = DARK })
+		end
+		top = part(model, { Name = "Top", Size = Vector3.new(1.6, 1.2, 7.4), CFrame = at(0, 8.4, 0), Color = c, Material = Enum.Material.Neon })
+		part(model, { Name = "ScanField", Size = Vector3.new(0.2, 5, 5.6), CFrame = at(0, 5.4, 0), Color = c, Material = Enum.Material.Neon, Transparency = 0.6, CanCollide = false, CastShadow = false })
+	elseif m.Kind == "Sorter" then
+		top = part(model, { Name = "Box", Size = Vector3.new(6, 4, 7), CFrame = at(0, 7.5, 0), Color = Color3.fromRGB(70, 80, 95) })
+		part(model, { Name = "Light", Size = Vector3.new(6.2, 0.6, 7.2), CFrame = at(0, 9.6, 0), Color = c, Material = Enum.Material.Neon, CanCollide = false })
+		for _, dz in { -3.2, 3.2 } do
+			part(model, { Name = "Post", Size = Vector3.new(1, 6, 1), CFrame = at(0, 3, dz), Color = DARK })
+		end
+		part(model, { Name = "Pipe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(12, 2, 2), CFrame = at(0, 12, -4) * CFrame.Angles(math.rad(50), 0, 0) * VERTICAL, Color = c, Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false })
+	elseif m.Kind == "Turbo" then
+		top = part(model, { Name = "Core", Shape = Enum.PartType.Cylinder, Size = Vector3.new(9, 5, 5), CFrame = at(0, 4.5, 0) * VERTICAL, Color = Color3.fromRGB(80, 85, 100) })
+		for i = 1, 3 do
+			part(model, { Name = "Coil", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 5.6, 5.6), CFrame = at(0, 1.5 + i * 2, 0) * VERTICAL, Color = c, Material = Enum.Material.Neon, CanCollide = false })
+		end
+		part(model, { Name = "Bolt", Size = Vector3.new(0.6, 3, 0.6), CFrame = at(0, 10.5, 0) * CFrame.Angles(0, 0, math.rad(20)), Color = Color3.fromRGB(255, 240, 90), Material = Enum.Material.Neon, CanCollide = false })
+	elseif m.Kind == "Lab" then
+		part(model, { Name = "Table", Size = Vector3.new(8, 3, 6), CFrame = at(0, 1.5, 0), Color = Color3.fromRGB(220, 225, 235) })
+		top = part(model, { Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.one * 6, CFrame = at(0, 5.5, 0), Color = Color3.fromRGB(200, 255, 220), Material = Enum.Material.Glass, Transparency = 0.5, CanCollide = false })
+		part(model, { Name = "Potion", Shape = Enum.PartType.Ball, Size = Vector3.one * 3, CFrame = at(0, 5, 0), Color = c, Material = Enum.Material.Neon, CanCollide = false })
+		for _, dx in { -3, 3 } do
+			part(model, { Name = "Tube", Shape = Enum.PartType.Cylinder, Size = Vector3.new(4, 1, 1), CFrame = at(dx, 5, 2) * VERTICAL, Color = c, Material = Enum.Material.Glass, Transparency = 0.2 })
+		end
+	elseif m.Kind == "Packer" then
+		part(model, { Name = "Base", Size = Vector3.new(5, 3, 5), CFrame = at(0, 1.5, 0), Color = DARK })
+		part(model, { Name = "Arm1", Size = Vector3.new(1.2, 7, 1.2), CFrame = at(0, 5.5, 0) * CFrame.Angles(0, 0, math.rad(-20)), Color = c })
+		top = part(model, { Name = "Arm2", Size = Vector3.new(1, 6, 1), CFrame = at(2.6, 9.5, -2) * CFrame.Angles(math.rad(-50), 0, 0), Color = c })
+		part(model, { Name = "Claw", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.6, CFrame = at(2.6, 11, -4.5), Color = Color3.fromRGB(255, 200, 40), Material = Enum.Material.Neon, CanCollide = false })
+		for i = 0, 2 do
+			part(model, { Name = "Crate", Size = Vector3.new(2.4, 2.4, 2.4), CFrame = at(-3.5, 1.2 + i * 2.5, 3), Color = Color3.fromRGB(200, 150, 90), Material = Enum.Material.WoodPlanks })
+		end
+	else -- Core
+		part(model, { Name = "Pedestal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 8, 8), CFrame = at(0, 1.5, 0) * VERTICAL, Color = DARK })
+		top = part(model, { Name = "Orb", Shape = Enum.PartType.Ball, Size = Vector3.one * 6, CFrame = at(0, 8, 0), Color = c, Material = Enum.Material.Neon, CanCollide = false })
+		for i, angle in { 30, -30 } do
+			part(model, { Name = "OrbRing" .. i, Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 10, 10), CFrame = at(0, 8, 0) * CFrame.Angles(math.rad(angle), 0, math.rad(90)), Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.Neon, Transparency = 0.3, CanCollide = false })
+		end
+	end
+
+	if ghost then
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") and d.Transparency < 1 then
+				d.Material = Enum.Material.ForceField
+				d.Color = m.Color
+				d.Transparency = 0.2
+				d.CanCollide = false
+				d.CastShadow = false
+			end
+		end
+		label(top, "🔒 " .. m.Icon .. " " .. m.Name, UDim2.fromScale(10, 2), Vector3.new(0, 4, 0), m.Color, 60)
+	else
+		local lvlText = if m.Max > 1 then "  Lv " .. level else ""
+		label(top, m.Icon .. " " .. m.Name .. lvlText, UDim2.fromScale(10, 2), Vector3.new(0, 4, 0), Color3.new(1, 1, 1), 60)
+		local light = Instance.new("PointLight")
+		light.Color = m.Color
+		light.Range = 14
+		light.Brightness = 1.2
+		light.Parent = top
+	end
+	model.Parent = fp.Folder
+	return model
+end
+
+------------------------------------------------------------------------
+-- Zeichnen
+------------------------------------------------------------------------
+local function factoryOf(fp: FPlot): { [string]: number }
+	local profile = if fp.Owner then Data.Get(fp.Owner) else nil
+	return if profile then profile.Factory else {}
+end
+
+local function placePad(fp: FPlot, pad: Part, pos: Vector2)
+	pad.CFrame = CFrame.new(fp.Info.World(pos.X, 0.75, pos.Y))
+end
+
+local function setPad(pad: Part, visible: boolean)
+	pad.Transparency = if visible then 0.05 else 1
+	pad.CanTouch = visible
+	pad.CanQuery = visible
+	local gui = pad:FindFirstChildOfClass("BillboardGui")
+	if gui then
+		gui.Enabled = visible
+	end
+end
+
+local function refreshLabels(fp: FPlot)
+	local profile = if fp.Owner then Data.Get(fp.Owner) else nil
+	if not profile then
+		return
+	end
+	local factory = profile.Factory
+	local nextM = AlienLogic.NextMachine(factory)
+	if nextM then
+		local cost = AlienLogic.MachineCost(nextM.Id, 0)
+		fp.BuildLabel.Text = "🏗️ BUILD " .. string.upper(nextM.Name) .. "\n" .. Format.Cash(cost)
+		fp.BuildLabel.TextColor3 = if profile.Cash >= cost then GREEN else RED
+	end
+	for id, entry in fp.UpPads do
+		local level = factory[id] or 0
+		local m = Config.MachineById[id]
+		if level > 0 and level < m.Max then
+			local cost = AlienLogic.MachineCost(id, level)
+			entry.Label.Text = "⬆️ Lv " .. (level + 1) .. "\n" .. Format.Cash(cost)
+			entry.Label.TextColor3 = if profile.Cash >= cost then GREEN else RED
+		end
+	end
+	fp.Info.FactoryLabel.Text = "🏭 ALIEN FACTORY  " .. AlienLogic.MachinesBuilt(factory) .. "/" .. #Config.Factory.Machines
+end
+
+local function render(fp: FPlot)
+	fp.Folder:ClearAllChildren()
+	local factory = factoryOf(fp)
+	local nextM = if fp.Owner then AlienLogic.NextMachine(factory) else nil
+	for _, m in Config.Factory.Machines do
+		local level = factory[m.Id] or 0
+		if level > 0 then
+			buildMachine(fp, m, level, false)
+		elseif nextM == m then
+			buildMachine(fp, m, 0, true)
+		end
+		local up = fp.UpPads[m.Id]
+		if up then
+			setPad(up.Pad, fp.Owner ~= nil and level > 0 and level < m.Max)
+		end
+	end
+	if nextM then
+		placePad(fp, fp.BuildPad, padPos(nextM))
+	end
+	setPad(fp.BuildPad, nextM ~= nil)
+	if fp.Owner then
+		refreshLabels(fp)
+	else
+		fp.Info.FactoryLabel.Text = "🏭 ALIEN FACTORY"
+	end
+end
+
+------------------------------------------------------------------------
+-- Bauen und Aufrüsten
+------------------------------------------------------------------------
+local function tryBuild(player: Player, fp: FPlot)
+	local profile = Data.Get(player)
+	if not profile then
+		return
+	end
+	local m = AlienLogic.NextMachine(profile.Factory)
+	if not m then
+		return
+	end
+	local cost = AlienLogic.MachineCost(m.Id, 0)
+	if profile.Cash < cost then
+		Remotes.NotifyPlayer(player, "Need " .. Format.Cash(cost) .. " to build the " .. m.Name .. " 💰", RED)
+		return
+	end
+	profile.Cash -= cost
+	profile.Factory[m.Id] = 1
+	State.MarkDirty(player)
+	render(fp)
+	Remotes.NotifyPlayer(player, "🏭 " .. m.Name .. " built! " .. m.Text, GREEN)
+	local nextM = AlienLogic.NextMachine(profile.Factory)
+	if nextM then
+		Remotes.NotifyPlayer(player, "🔓 Next: " .. nextM.Icon .. " " .. nextM.Name .. " for " .. Format.Cash(nextM.Cost), Color3.fromRGB(255, 220, 120))
+	end
+end
+
+local function tryUpgrade(player: Player, fp: FPlot, id: string)
+	local profile = Data.Get(player)
+	local m = Config.MachineById[id]
+	if not profile or not m then
+		return
+	end
+	local level = profile.Factory[id] or 0
+	if level <= 0 or level >= m.Max then
+		return
+	end
+	local cost = AlienLogic.MachineCost(id, level)
+	if profile.Cash < cost then
+		Remotes.NotifyPlayer(player, "Need " .. Format.Cash(cost) .. " for " .. m.Name .. " Lv " .. (level + 1) .. " 💰", RED)
+		return
+	end
+	profile.Cash -= cost
+	profile.Factory[id] = level + 1
+	State.MarkDirty(player)
+	render(fp)
+	Remotes.NotifyPlayer(player, "⬆️ " .. m.Name .. " is now Lv " .. (level + 1) .. "!", GREEN)
+end
+
+local function onPad(fp: FPlot, hit: BasePart, action: (Player) -> ())
+	local player = Players:GetPlayerFromCharacter(hit.Parent)
+	if not player or player ~= fp.Owner then
+		return
+	end
+	local now = os.clock()
+	if (debounce[player] or 0) > now then
+		return
+	end
+	debounce[player] = now + 1
+	action(player)
+end
+
+------------------------------------------------------------------------
+-- Produktion
+------------------------------------------------------------------------
+local rand = Random.new()
+local function rng(): number
+	return rand:NextNumber()
+end
+
+local function produce(player: Player, profile: Data.Profile, fp: FPlot, tower: Machine)
+	local zone = Config.ZoneById[tower.Zone or "Clouds"]
+	local factory = profile.Factory
+	local event = State.ActiveEvent()
+	local ctx: AlienLogic.RollContext = {
+		Zone = zone.Id,
+		Luck = State.Luck(player, profile) * zone.Luck * AlienLogic.FactoryLuck(factory),
+		Factory = true,
+		MutationMult = AlienLogic.FactoryMutationMult(factory),
+		EventMutation = if event then event.Mutation else nil,
+		EventMutationChance = if event then event.MutationChance else nil,
+	}
+	local id, w, mut = AlienLogic.Roll(ctx, rng)
+	local item: AlienLogic.Item = { Uid = Data.NewUid(profile), Id = id, W = w, M = mut, Fav = false }
+	local def = Config.AlienById[id]
+	local isNew = not profile.Index[id]
+	profile.Index[id] = true
+	profile.AlienCount[id] = (profile.AlienCount[id] or 0) + 1
+	profile.AlienBest[id] = math.max(profile.AlienBest[id] or 0, w)
+	profile.FactoryMade += 1
+
+	local rank = Config.RarityRank[def.Rarity]
+	local kept = false
+	local text = ""
+	if rank >= AlienLogic.FactoryKeepRank(factory) then
+		local where = BaseService.Store(player, item)
+		if where then
+			kept = true
+			text = if where == "pen" then "→ PEN!" else "→ CARGO!"
+			Remotes.NotifyPlayer(player, "🏭 Your factory made a " .. AlienLogic.DisplayName(item) .. " (" .. def.Rarity .. ")!", Config.RarityById[def.Rarity].Color)
+			if rank >= 5 or w >= 5 or mut == "Rainbow" or mut == "Galaxy" then
+				Remotes.BigCatch:FireAllClients(player.DisplayName, AlienLogic.DisplayName(item), def.Rarity)
+			end
+		end
+	end
+	if not kept then
+		local cash = math.floor(AlienLogic.Value(item) * AlienLogic.FactorySellMult(factory) * State.CashMult(player, profile))
+		profile.Stored += cash
+		profile.TotalEarned += cash
+		text = "+" .. Format.Cash(cash)
+	end
+	if isNew then
+		Remotes.NotifyPlayer(player, "📖 New species from your factory: " .. def.Name .. "!", Color3.fromRGB(150, 255, 140))
+	end
+	if kept or isNew then
+		State.MarkDirty(player)
+	end
+	Remotes.FactoryItem:FireAllClients(fp.Info.Index, tower.Id, id, w, mut, kept, text)
+end
+
+local function tick(dt: number)
+	for _, fp in fplots do
+		local owner = fp.Owner
+		local profile = if owner then Data.Get(owner) else nil
+		if owner and profile then
+			for _, m in Config.Factory.Machines do
+				if m.Kind == "Tower" and (profile.Factory[m.Id] or 0) > 0 then
+					local interval = AlienLogic.TowerInterval(profile.Factory, m.Id)
+					local p = (fp.Progress[m.Id] or 0) + dt / interval
+					local made = 0
+					while p >= 1 and made < 3 do
+						p -= 1
+						made += 1
+						produce(owner, profile, fp, m)
+					end
+					fp.Progress[m.Id] = math.min(p, 1)
+				end
+			end
+			refreshLabels(fp)
+		end
+	end
+end
+
+------------------------------------------------------------------------
+-- Öffentlich
+------------------------------------------------------------------------
+local function fplotOf(player: Player): FPlot?
+	local rt = State.Get(player)
+	if rt and rt.PlotIndex then
+		return fplots[rt.PlotIndex]
+	end
+	return nil
+end
+
+-- Nach dem Zuteilen der Station
+function FactoryService.Assign(player: Player)
+	local fp = fplotOf(player)
+	if fp then
+		fp.Owner = player
+		fp.Progress = {}
+		render(fp)
+	end
+end
+
+function FactoryService.Release(player: Player)
+	for _, fp in fplots do
+		if fp.Owner == player then
+			fp.Owner = nil
+			render(fp)
+		end
+	end
+	debounce[player] = nil
+end
+
+function FactoryService.Init(map: MapBuilder.MapInfo)
+	for i, info in map.Plots do
+		local folder = Instance.new("Folder")
+		folder.Name = "FactoryMachines"
+		folder.Parent = info.Model
+		local buildPad = part(info.Model, { Name = "FactoryBuildPad", Size = Vector3.new(6, 0.5, 6), Color = Color3.fromRGB(80, 255, 120), Material = Enum.Material.Neon, CanCollide = false })
+		local buildLabel = label(buildPad, "", UDim2.fromScale(10, 3), Vector3.new(0, 4, 0), GREEN, 50)
+		local fp: FPlot = {
+			Info = info,
+			Folder = folder,
+			BuildPad = buildPad,
+			BuildLabel = buildLabel,
+			UpPads = {},
+			Progress = {},
+			Owner = nil,
+		}
+		fplots[i] = fp
+		buildPad.Touched:Connect(function(hit)
+			onPad(fp, hit, function(player)
+				tryBuild(player, fp)
+			end)
+		end)
+		for _, m in Config.Factory.Machines do
+			if m.Max > 1 then
+				local pad = part(info.Model, { Name = "FactoryUpgrade_" .. m.Id, Size = Vector3.new(5, 0.5, 5), Color = Color3.fromRGB(255, 160, 40), Material = Enum.Material.Neon, CanCollide = false })
+				placePad(fp, pad, padPos(m))
+				local lbl = label(pad, "", UDim2.fromScale(7, 2.4), Vector3.new(0, 3.5, 0), GREEN, 40)
+				fp.UpPads[m.Id] = { Pad = pad, Label = lbl }
+				pad.Touched:Connect(function(hit)
+					onPad(fp, hit, function(player)
+						tryUpgrade(player, fp, m.Id)
+					end)
+				end)
+			end
+		end
+		render(fp)
+	end
+
+	task.spawn(function()
+		local last = os.clock()
+		while true do
+			task.wait(0.5)
+			local now = os.clock()
+			tick(now - last)
+			last = now
+		end
+	end)
+end
+
+return FactoryService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="16">
+        <Properties>
           <string name="Name">FlightService</string>
           <string name="Source"><![CDATA[--!strict
 -- Raketenflug. Der Server würfelt beim Start ALLE Aliens des Flugs vorab
@@ -3103,7 +3800,7 @@ return FlightService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">LeaderboardService</string>
           <string name="Source"><![CDATA[--!strict
@@ -3263,7 +3960,7 @@ return LeaderboardService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Script" referent="17">
+      <Item class="Script" referent="18">
         <Properties>
           <string name="Name">Main</string>
           <token name="RunContext">0</token>
@@ -3290,9 +3987,11 @@ local MonetizationService = require(script.Parent.MonetizationService)
 local EventService = require(script.Parent.EventService)
 local ProgressService = require(script.Parent.ProgressService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
+local FactoryService = require(script.Parent.FactoryService)
 
 local map = MapBuilder.Build()
 BaseService.Init(map)
+FactoryService.Init(map)
 FlightService.Init()
 ShopService.Init()
 RewardService.Init()
@@ -3339,6 +4038,7 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 
+	FactoryService.Assign(player)
 	MonetizationService.LoadPasses(player)
 	offlineEarnings(player, profile)
 	RewardService.OnJoin(player)
@@ -3363,6 +4063,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	BaseService.Release(player)
+	FactoryService.Release(player)
 	Data.Release(player)
 	State.Remove(player)
 end)
@@ -3372,7 +4073,7 @@ assert(AlienLogic.RebirthCost(0) == Config.Rebirth.BaseCost, "Konfiguration fehl
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="18">
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">MapBuilder</string>
           <string name="Source"><![CDATA[--!strict
@@ -3405,6 +4106,8 @@ export type PlotInfo = {
 	SignLabel: TextLabel,
 	LaunchPad: BasePart,
 	RocketCFrame: CFrame,
+	World: (number, number, number) -> Vector3, -- lokale Station-Koordinaten -> Welt
+	FactoryLabel: TextLabel,
 	SpawnCFrame: CFrame,
 	Min: Vector2,
 	Max: Vector2,
@@ -3419,6 +4122,8 @@ export type MapInfo = {
 -- Maße
 local PLOT_W = 64
 local PLOT_D = 76
+local FACT_D = 60 -- Alien-Fabrik hinter der Station
+local DOOR_W = 12
 local PLOT_FRONT = 40 -- Abstand der Stationen von der Mittelstraße
 local PLOT_XS = { -144, -48, 48, 144 }
 local WALL_H = 7
@@ -3650,7 +4355,31 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 
 	-- Wände (niedrig, damit man die Station von außen sieht)
 	local wall = Color3.fromRGB(225, 230, 240)
-	part({ Name = "WallBack", Parent = model, Size = Vector3.new(PLOT_W, WALL_H, 2), CFrame = CFrame.new(cx, WALL_H / 2, backZ), Color = wall, Material = Enum.Material.Metal })
+	-- Rückwand mit Tor zur Fabrik
+	for _, dir in { -1, 1 } do
+		local seg = (PLOT_W - DOOR_W) / 2
+		part({ Name = "WallBack", Parent = model, Size = Vector3.new(seg, WALL_H, 2), CFrame = CFrame.new(cx + dir * (DOOR_W / 2 + seg / 2), WALL_H / 2, backZ), Color = wall, Material = Enum.Material.Metal })
+	end
+	part({ Name = "DoorFrame", Parent = model, Size = Vector3.new(DOOR_W + 2, 2, 2.4), CFrame = CFrame.new(cx, WALL_H + 4, backZ), Color = DARK, Material = Enum.Material.Metal })
+	for _, dir in { -1, 1 } do
+		part({ Name = "DoorPost", Parent = model, Size = Vector3.new(1.6, WALL_H + 5, 2.4), CFrame = CFrame.new(cx + dir * (DOOR_W / 2 + 0.8), (WALL_H + 5) / 2, backZ), Color = DARK, Material = Enum.Material.Metal })
+	end
+	local doorSign = part({ Name = "FactorySign", Parent = model, Size = Vector3.new(DOOR_W, 2, 0.4), CFrame = CFrame.new(cx, WALL_H + 4, backZ - side * 1.3), Color = Color3.fromRGB(255, 180, 40), Material = Enum.Material.Neon, CanCollide = false })
+	local factoryLabel = billboard(doorSign, "🏭 ALIEN FACTORY", UDim2.fromScale(10, 2), Vector3.zero, Color3.new(1, 1, 1), 90)
+
+	-- Fabrikhalle: Boden, Wände (geschlossen, nur durch die Station erreichbar)
+	local factZ = side * (PLOT_FRONT + PLOT_D + FACT_D / 2)
+	local factBack = side * (PLOT_FRONT + PLOT_D + FACT_D)
+	part({ Name = "FactoryFloor", Parent = model, Size = Vector3.new(PLOT_W, 1, FACT_D), CFrame = CFrame.new(cx, 0, factZ), Color = Color3.fromRGB(70, 74, 86), Material = Enum.Material.Concrete })
+	for _, x in { -24, -8, 8, 24 } do
+		part({ Name = "FloorLine", Parent = model, Size = Vector3.new(0.6, 0.2, FACT_D - 4), CFrame = CFrame.new(cx + x, 0.55, factZ), Color = Color3.fromRGB(255, 200, 40), Material = Enum.Material.Neon, CanCollide = false })
+	end
+	part({ Name = "FactoryWall", Parent = model, Size = Vector3.new(PLOT_W, WALL_H + 3, 2), CFrame = CFrame.new(cx, (WALL_H + 3) / 2, factBack), Color = DARK, Material = Enum.Material.Metal })
+	for _, dir in { -1, 1 } do
+		part({ Name = "FactoryWall", Parent = model, Size = Vector3.new(2, WALL_H + 3, FACT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, (WALL_H + 3) / 2, factZ), Color = DARK, Material = Enum.Material.Metal })
+		part({ Name = "Trim", Parent = model, Size = Vector3.new(2.4, 0.6, FACT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, WALL_H + 3.3, factZ), Color = accent, Material = Enum.Material.Neon })
+	end
+	part({ Name = "Trim", Parent = model, Size = Vector3.new(PLOT_W + 2, 0.6, 2.4), CFrame = CFrame.new(cx, WALL_H + 3.3, factBack), Color = accent, Material = Enum.Material.Neon })
 	for _, dir in { -1, 1 } do
 		part({ Name = "WallSide", Parent = model, Size = Vector3.new(2, WALL_H, PLOT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, WALL_H / 2, centerZ), Color = wall, Material = Enum.Material.Metal })
 		part({ Name = "Trim", Parent = model, Size = Vector3.new(2.4, 0.6, PLOT_D), CFrame = CFrame.new(cx + dir * PLOT_W / 2, WALL_H + 0.3, centerZ), Color = accent, Material = Enum.Material.Neon })
@@ -3796,8 +4525,10 @@ local function buildPlot(index: number, cx: number, side: number): PlotInfo
 		LaunchPad = launchPad,
 		RocketCFrame = rocketCFrame,
 		SpawnCFrame = CFrame.lookAt(world(-10, 4, 10), world(-20, 4, 18)),
-		Min = Vector2.new(cx - PLOT_W / 2, math.min(frontZ, backZ)),
-		Max = Vector2.new(cx + PLOT_W / 2, math.max(frontZ, backZ)),
+		World = world,
+		FactoryLabel = factoryLabel,
+		Min = Vector2.new(cx - PLOT_W / 2, math.min(frontZ, side * (PLOT_FRONT + PLOT_D + FACT_D))),
+		Max = Vector2.new(cx + PLOT_W / 2, math.max(frontZ, side * (PLOT_FRONT + PLOT_D + FACT_D))),
 		EntranceOutside = Vector3.new(cx, 4, side * (PLOT_FRONT - 6)),
 	}
 end
@@ -3912,7 +4643,7 @@ function MapBuilder.Build(): MapInfo
 	for _ = 1, 50 do
 		local x = rng:NextNumber(-420, 320)
 		local zSide = if rng:NextNumber() < 0.5 then -1 else 1
-		local spot = Vector3.new(x, 0, zSide * rng:NextNumber(125, 240))
+		local spot = Vector3.new(x, 0, zSide * rng:NextNumber(if x > -190 and x < 190 then 186 else 125, 245)) -- hinter den Fabriken frei lassen
 		local scale = rng:NextNumber(0.8, 1.5)
 		if rng:NextNumber() < 0.35 then
 			pine(spot, scale)
@@ -3934,7 +4665,7 @@ return MapBuilder
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">MonetizationService</string>
           <string name="Source"><![CDATA[--!strict
@@ -4113,7 +4844,7 @@ return MonetizationService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="20">
+      <Item class="ModuleScript" referent="21">
         <Properties>
           <string name="Name">ProgressService</string>
           <string name="Source"><![CDATA[--!strict
@@ -4169,7 +4900,7 @@ return ProgressService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="21">
+      <Item class="ModuleScript" referent="22">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[--!strict
@@ -4215,6 +4946,7 @@ local Remotes = {
 	ClaimAward = func("ClaimAward"), -- (awardId) -> ok, message
 	OpenCapsule = func("OpenCapsule"), -- () -> ok, message
 	TutorialDone = event("TutorialDone"),
+	FactoryItem = event("FactoryItem"), -- Server -> alle: (plotIndex, towerId, alienId, w, m, kept, text)
 }
 
 folder.Parent = ReplicatedStorage
@@ -4231,7 +4963,7 @@ return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="22">
+      <Item class="ModuleScript" referent="23">
         <Properties>
           <string name="Name">RewardService</string>
           <string name="Source"><![CDATA[--!strict
@@ -4512,7 +5244,7 @@ return RewardService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="24">
         <Properties>
           <string name="Name">ShopService</string>
           <string name="Source"><![CDATA[--!strict
@@ -4713,7 +5445,7 @@ return ShopService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="25">
         <Properties>
           <string name="Name">State</string>
           <string name="Source"><![CDATA[--!strict
@@ -4961,6 +5693,8 @@ function State.Snapshot(player: Player): any
 		Awards = profile.Awards,
 		Parts = profile.Parts,
 		PensBuilt = profile.PensBuilt,
+		Factory = profile.Factory,
+		FactoryMade = profile.FactoryMade,
 		BestAltitude = profile.BestAltitude,
 		Flights = profile.Flights,
 		StarterSeenAt = profile.StarterSeenAt,
@@ -4995,25 +5729,25 @@ return State
       </Item>
     </Item>
   </Item>
-  <Item class="SoundService" referent="25">
+  <Item class="SoundService" referent="26">
     <Properties>
       <string name="Name">SoundService</string>
       <bool name="RespectFilteringEnabled">true</bool>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="26">
+  <Item class="StarterPlayer" referent="27">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="27">
+    <Item class="StarterPlayerScripts" referent="28">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="28">
+      <Item class="Folder" referent="29">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="ModuleScript" referent="29">
+        <Item class="ModuleScript" referent="30">
           <Properties>
             <string name="Name">Atlas</string>
             <string name="Source"><![CDATA[--!strict
@@ -5167,7 +5901,148 @@ return Atlas
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="30">
+        <Item class="ModuleScript" referent="31">
+          <Properties>
+            <string name="Name">FactoryFx</string>
+            <string name="Source"><![CDATA[--!strict
+-- Optik der Alien-Fabrik: Alien schwebt vom Turm herunter, fährt übers Band
+-- und verschwindet am Ende mit "+$..." (verkauft) oder "→ PEN!" (behalten).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local AlienModel = require(ReplicatedStorage.Shared.AlienModel)
+
+local FactoryFx = {}
+
+local VIEW_DISTANCE = 220
+local MAX_ACTIVE = 24
+local active = 0
+
+local function popText(at: Vector3, text: string, color: Color3)
+	local anchor = Instance.new("Part")
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.one
+	anchor.CFrame = CFrame.new(at)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(7, 2.2)
+	gui.StudsOffset = Vector3.new(0, 2, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 90
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.fromScale(1, 1)
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.TextColor3 = color
+	t.TextStrokeTransparency = 0
+	t.Text = text
+	t.Parent = gui
+	gui.Parent = anchor
+	anchor.Parent = Workspace
+	local start = os.clock()
+	local conn: RBXScriptConnection
+	conn = RunService.RenderStepped:Connect(function()
+		local k = os.clock() - start
+		anchor.CFrame = CFrame.new(at + Vector3.new(0, k * 3, 0))
+		t.TextTransparency = math.clamp((k - 0.8) / 0.6, 0, 1)
+		t.TextStrokeTransparency = t.TextTransparency
+		if k > 1.4 then
+			conn:Disconnect()
+			anchor:Destroy()
+		end
+	end)
+end
+
+local function play(plotIndex: number, towerId: string, alienId: string, w: number, mutation: string, kept: boolean, text: string)
+	local map = Workspace:FindFirstChild("Map")
+	local plot = if map then map:FindFirstChild("Plot" .. plotIndex) else nil
+	local folder = if plot then plot:FindFirstChild("FactoryMachines") else nil
+	local tower = if folder then folder:FindFirstChild(towerId) else nil
+	if not folder or not tower then
+		return
+	end
+	local dish = tower:FindFirstChild("Dish") :: BasePart?
+	local drop = tower:FindFirstChild("Drop") :: BasePart?
+	if not dish or not drop then
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	if (camera.CFrame.Position - drop.Position).Magnitude > VIEW_DISTANCE or active >= MAX_ACTIVE then
+		return
+	end
+	local def = Config.AlienById[alienId]
+	if not def then
+		return
+	end
+	local belt = folder:FindFirstChild("belt")
+	local beltEnd = if belt then belt:FindFirstChild("BeltEnd") :: BasePart? else nil
+	local size = Config.Sizes[w] or Config.Sizes[Config.NormalSize]
+	local model = AlienModel.Build(alienId, mutation, 0.55 / def.Size * size.Scale)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		end
+	end
+	model.Parent = Workspace
+	active += 1
+
+	-- Strecke: Schüssel -> Band -> Bandende (ohne Band: kurz liegen bleiben)
+	local points = { dish.Position + Vector3.new(0, 1, 0), drop.Position }
+	local times = { 1.1 }
+	if beltEnd then
+		table.insert(points, beltEnd.Position)
+		table.insert(times, (beltEnd.Position - drop.Position).Magnitude / 12)
+	else
+		table.insert(points, drop.Position)
+		table.insert(times, 0.6)
+	end
+	local seg = 1
+	local segStart = os.clock()
+	local spin = math.random() * 6
+	local conn: RBXScriptConnection
+	conn = RunService.RenderStepped:Connect(function()
+		local k = math.clamp((os.clock() - segStart) / times[seg], 0, 1)
+		local a, b = points[seg], points[seg + 1]
+		local pos = a:Lerp(b, if seg == 1 then 1 - (1 - k) ^ 2 else k)
+		model:PivotTo(CFrame.new(pos + Vector3.new(0, 0.9, 0)) * CFrame.Angles(0, spin + os.clock() * (if seg == 1 then 4 else 0.5), 0))
+		if k >= 1 then
+			seg += 1
+			segStart = os.clock()
+			if seg > #times then
+				conn:Disconnect()
+				local rarity = Config.RarityById[def.Rarity]
+				popText(b, text, if kept then rarity.Color else Color3.fromRGB(140, 255, 140))
+				model:Destroy()
+				active -= 1
+			end
+		end
+	end)
+end
+
+function FactoryFx.Init()
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local event = remotes:WaitForChild("FactoryItem") :: RemoteEvent
+	event.OnClientEvent:Connect(function(plotIndex: any, towerId: any, alienId: any, w: any, mutation: any, kept: any, text: any)
+		if type(plotIndex) == "number" and type(towerId) == "string" and type(alienId) == "string" then
+			play(plotIndex, towerId, alienId, if type(w) == "number" then w else Config.NormalSize, if type(mutation) == "string" then mutation else "", kept == true, tostring(text))
+		end
+	end)
+end
+
+return FactoryFx
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="32">
           <Properties>
             <string name="Name">Flight</string>
             <string name="Source"><![CDATA[--!strict
@@ -5271,6 +6146,13 @@ local function buildObstacle(kind: string): Model
 			neon({ Name = "Bolt", Size = Vector3.new(0.8, 3.2, 0.8), CFrame = CFrame.new(if i % 2 == 0 then -0.6 else 0.6, i * 2.6 - 4, 0) * CFrame.Angles(0, 0, math.rad(if i % 2 == 0 then 25 else -25)), Color = Color3.fromRGB(255, 240, 90), Parent = m })
 		end
 		neon({ Name = "Cloud", Shape = Enum.PartType.Ball, Size = Vector3.new(6, 3, 6), CFrame = CFrame.new(0, 5, 0), Color = Color3.fromRGB(80, 85, 110), Material = Enum.Material.SmoothPlastic, Parent = m })
+	elseif kind == "Junk" then
+		-- Weltraumschrott: kaputter Satellit mit Solarflügel
+		local box = neon({ Name = "Box", Size = Vector3.new(3, 3, 3), CFrame = CFrame.Angles(0.4, 0.7, 0.2), Color = Color3.fromRGB(150, 150, 160), Material = Enum.Material.DiamondPlate, Parent = m })
+		for _, side in { -1, 1 } do
+			neon({ Name = "Panel", Size = Vector3.new(0.3, 2.4, 4), CFrame = box.CFrame * CFrame.new(0, 0, side * 3.5), Color = Color3.fromRGB(40, 70, 160), Material = Enum.Material.Glass, Parent = m })
+		end
+		neon({ Name = "Blink", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.8, CFrame = box.CFrame * CFrame.new(0, 1.8, 0), Color = Color3.fromRGB(255, 60, 60), Parent = m })
 	else
 		-- "Bird": grummeliger Vogel mit Flügeln
 		local body = neon({ Name = "Body", Shape = Enum.PartType.Ball, Size = Vector3.new(3.6, 3, 3), Color = Color3.fromRGB(110, 80, 60), Material = Enum.Material.SmoothPlastic, Parent = m })
@@ -5697,7 +6579,7 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 			beamEdge.Transparency = 0.35 + math.sin(os.clock() * 6) * 0.15
 
 			-- Himmel wird mit der Höhe dunkler (Wolken hell, Stratosphäre Gewitter-Lila, darüber Weltraum)
-			local skyT = math.clamp(altitude / 2600, 0, 1)
+			local skyT = math.clamp(altitude / 4200, 0, 1)
 			local zNow = AlienLogic.ZoneAt(altitude)
 			if atmo and oldAtmo then
 				atmo.Color = oldAtmo[1]:Lerp(zNow.Sky, skyT)
@@ -5708,7 +6590,7 @@ function Flight.Init(screen: ScreenGui, call: (string, ...any) -> (boolean, any)
 			if ccFx then
 				ccFx.TintColor = (oldTint or Color3.new(1, 1, 1)):Lerp(Color3.fromRGB(190, 195, 255), skyT)
 			end
-			Lighting.ClockTime = oldFog[3] + skyT * 0.6 -- vom Sonnenuntergang in die Nacht
+			Lighting.ClockTime = oldFog[3] + skyT * 1.2 -- vom Sonnenuntergang in die Nacht
 			local camPos = pos + Vector3.new(0, -16, 34)
 			camPos = Vector3.new(camPos.X, math.max(camPos.Y, origin.Y - 4), camPos.Z) -- nie unter den Boden
 			camera.CFrame = CFrame.lookAt(camPos, pos + Vector3.new(0, 14, 0))
@@ -5816,7 +6698,7 @@ return Flight
 ]]></string>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="31">
+        <Item class="LocalScript" referent="33">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[--!strict
@@ -5844,6 +6726,7 @@ local Flight = require(script.Parent.Flight)
 local Atlas = require(script.Parent.Atlas)
 local Progress = require(script.Parent.Progress)
 local Zorp = require(script.Parent.Zorp)
+local FactoryFx = require(script.Parent.FactoryFx)
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -6287,6 +7170,7 @@ end
 -- Atlas
 ------------------------------------------------------------------------
 local drawBook = Atlas.Init(indexPanel)
+FactoryFx.Init()
 local function renderIndex()
 	if S then
 		drawBook(S)
@@ -6945,7 +7829,7 @@ end)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="32">
+        <Item class="ModuleScript" referent="34">
           <Properties>
             <string name="Name">Progress</string>
             <string name="Source"><![CDATA[--!strict
@@ -7079,7 +7963,7 @@ return Progress
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="33">
+        <Item class="ModuleScript" referent="35">
           <Properties>
             <string name="Name">Ui</string>
             <string name="Source"><![CDATA[--!strict
@@ -7311,7 +8195,7 @@ return Ui
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="34">
+        <Item class="ModuleScript" referent="36">
           <Properties>
             <string name="Name">Zorp</string>
             <string name="Source"><![CDATA[--!strict
@@ -7424,7 +8308,7 @@ return Zorp
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="35">
+  <Item class="Workspace" referent="37">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

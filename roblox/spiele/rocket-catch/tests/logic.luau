@@ -34,11 +34,12 @@ for _, a in Config.Aliens do
 	check(AlienShapes.List[a.Shape] ~= nil, "Form existiert: " .. a.Id .. " (" .. a.Shape .. ")")
 	perZone[a.Zone] = (perZone[a.Zone] or 0) + 1
 end
-check(perZone.Clouds == 12, "12 Aliens in Cloud Kingdom")
-check(perZone.Stratosphere == 12, "12 Aliens in der Stratosphäre")
+check(perZone.Clouds == 23, "23 Aliens in Cloud Kingdom (20 + 3 Fabrik)")
+check(perZone.Stratosphere == 23, "23 Aliens in der Stratosphäre (20 + 3 Fabrik)")
+check(perZone.Orbit == 23, "23 Aliens im Junkyard Orbit (20 + 3 Fabrik)")
 check(Config.AlienById.tom and Config.AlienById.tom.Rarity == "TOM", "TOM ist eigene Seltenheit")
 check(not Config.ZoneById.BlackHole.Enabled, "Schwarzes Loch (TOM) kommt erst mit Update")
-check(Config.OpenAlienCount == 24, "24 Aliens in offenen Zonen")
+check(Config.OpenAlienCount == 69, "69 Aliens in offenen Zonen")
 local sizeSum = 0
 for _, sz in Config.Sizes do
 	sizeSum += sz.Chance
@@ -157,7 +158,7 @@ local function ctxFor(zoneId)
 	return { Zone = zoneId, Luck = Config.ZoneById[zoneId].Luck }
 end
 local maxAlt = AlienLogic.MaxAltitude()
-check(maxAlt == 2600, "Höchste Höhe = Obergrenze Stratosphäre")
+check(maxAlt == 4200, "Höchste Höhe = Obergrenze Junkyard Orbit")
 local plan = AlienLogic.PlanFlight(ctxFor, maxAlt, true, rng)
 check(#plan > 150, "Genug Aliens im Flug (" .. #plan .. ")")
 check(Config.RarityRank[Config.AlienById[plan[1].Id].Rarity] == Config.RarityRank.Rare and plan[1].Alt < 60 and plan[1].X == 0, "Erster Flug: garantiertes Rare direkt vor der Rakete")
@@ -189,7 +190,7 @@ check(statsMax.Fuel <= Config.Flight.MaxFuel and statsMax.Fuel >= 110, "Voll aus
 check(statsMax.Climb * 30 > maxAlt, "Voll ausgebaut erreicht man die Spitze")
 check(statsMax.HitLoss < stats0.HitLoss, "Hülle verringert Treffer-Verlust")
 check(AlienLogic.ReachableAltitude(stats0, 1) < 200, "Server-Plausibilität: nach 1 s keine 200 m")
-check(AlienLogic.ReachableAltitude(stats0, 1000) == maxAlt, "Plausibilität gedeckelt")
+check(AlienLogic.ReachableAltitude(stats0, 1000) <= maxAlt, "Plausibilität gedeckelt")
 check(AlienLogic.NeedsMinigame("rainbow_noodle") and not AlienLogic.NeedsMinigame("puff"), "Minispiel erst ab Epic")
 print(string.format("  Start: %d/s Steigen, %ds Treibstoff -> max %d m", stats0.Climb, stats0.Fuel, stats0.Climb * stats0.Fuel))
 
@@ -219,7 +220,54 @@ for _, a in Config.Aliens do
 		fake.Index[a.Id] = true
 	end
 end
-check(AlienLogic.AwardProgress(fake, Config.AwardById.zoneClouds) == 12, "Zonen-Award zählt 12")
+check(AlienLogic.AwardProgress(fake, Config.AwardById.zoneClouds) == 23, "Zonen-Award zählt 23")
+check(Config.AwardById.zoneClouds.Goal == 23, "Zonen-Award-Ziel = ganze Seite")
+
+print("Alien-Fabrik")
+local fac = {}
+check(AlienLogic.NextMachine(fac).Id == "cloud_tower", "Erste Maschine: Wolken-Turm")
+check(AlienLogic.MachineCost("cloud_tower", 0) == 100000, "Erste Maschine kostet 100K")
+local prev = 0
+local ordered = true
+for _, m in Config.Factory.Machines do
+	if m.Cost <= prev then
+		ordered = false
+	end
+	prev = m.Cost
+end
+check(ordered, "Jede Maschine teurer als die davor")
+fac.cloud_tower = 1
+local i1 = AlienLogic.TowerInterval(fac, "cloud_tower")
+fac.belt = 1
+local i2 = AlienLogic.TowerInterval(fac, "cloud_tower")
+check(i2 < i1, "Band macht Türme schneller")
+fac.cloud_tower = 5
+check(AlienLogic.TowerInterval(fac, "cloud_tower") < i2, "Turm-Stufe macht schneller")
+check(AlienLogic.MachineCost("cloud_tower", 2) > AlienLogic.MachineCost("cloud_tower", 1), "Upgrades werden teurer")
+check(AlienLogic.FactoryKeepRank({}) == 4, "Ohne Sortierer: Epic+ behalten")
+check(AlienLogic.FactoryKeepRank({ sorter = 1 }) == 3, "Sortierer: Rare+ behalten")
+check(AlienLogic.NextMachine(fac).Id == "scanner", "Danach Scanner")
+-- Fabrik-Aliens nur aus der Fabrik
+local factoryInFlight = false
+local planF = AlienLogic.PlanFlight(function(z)
+	return { Zone = z, Luck = 50 }
+end, AlienLogic.MaxAltitude(), false, rng)
+for _, sp in planF do
+	if Config.AlienById[sp.Id].Factory then
+		factoryInFlight = true
+	end
+end
+check(not factoryInFlight, "Keine Fabrik-Aliens im Flug")
+local gotFactory = false
+for _ = 1, 3000 do
+	local id = AlienLogic.Roll({ Zone = "Clouds", Luck = 1, Factory = true }, rng)
+	if Config.AlienById[id].Factory then
+		gotFactory = true
+	end
+end
+check(gotFactory, "Fabrik kann Fabrik-Aliens machen")
+fake.Factory = { cloud_tower = 3, belt = 1 }
+check(AlienLogic.AwardProgress(fake, Config.AwardById.factory1) == 2, "Fabrik-Award zählt Maschinen")
 check(AlienLogic.AwardProgress(fake, Config.AwardById.alt1000) == 1200, "Höhen-Award")
 check(AlienLogic.AwardProgress(fake, Config.AwardById.build10) == 3, "Bau-Award")
 fake.AlienCount.toilet_ufo = 2

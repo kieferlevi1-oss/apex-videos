@@ -243,6 +243,8 @@ function State.Snapshot(player: Player): any
 		Awards = profile.Awards,
 		Parts = profile.Parts,
 		PensBuilt = profile.PensBuilt,
+		Factory = profile.Factory,
+		FactoryMade = profile.FactoryMade,
 		BestAltitude = profile.BestAltitude,
 		Flights = profile.Flights,
 		StarterSeenAt = profile.StarterSeenAt,
